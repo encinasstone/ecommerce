@@ -22,7 +22,7 @@
   <meta name="description" content="Personaliza tu mesa de comedor ideal en Encinas Stone. Previsualización multicapa en tiempo real en piedra natural y carpintería fina.">
   
   <!-- Cache-Busting Version Query Parameter for CSS -->
-  <link rel="stylesheet" href="styles.css?v=33.0">
+  <link rel="stylesheet" href="styles.css?v=34.0">
   
   <!-- Google Fonts: Playfair Display + Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -651,9 +651,36 @@
               </select>
             </div>
 
-            <div class="form-group">
-              <label for="stripe-client-address">Dirección de Entrega</label>
-              <input type="text" id="stripe-client-address" class="form-input" placeholder="Calle, Número, Colonia y Código Postal" autocomplete="street-address" required>
+            <div class="address-block">
+              <div class="address-title">Dirección de entrega</div>
+              <div class="form-group">
+                <label for="addr-calle">Calle</label>
+                <input type="text" id="addr-calle" class="form-input" placeholder="Ej. Blvd. Luis Encinas" autocomplete="address-line1" required>
+              </div>
+              <div class="form-row-fixed">
+                <div class="form-group">
+                  <label for="addr-numero">Número exterior</label>
+                  <input type="text" id="addr-numero" class="form-input" placeholder="Ej. 245" inputmode="text" required>
+                </div>
+                <div class="form-group">
+                  <label for="addr-interior">Núm. interior <small class="label-hint">· opcional</small></label>
+                  <input type="text" id="addr-interior" class="form-input" placeholder="Ej. Depto 3">
+                </div>
+              </div>
+              <div class="form-row-fixed form-row-colonia">
+                <div class="form-group">
+                  <label for="addr-colonia">Colonia</label>
+                  <input type="text" id="addr-colonia" class="form-input" placeholder="Ej. Centro" autocomplete="address-level3" required>
+                </div>
+                <div class="form-group">
+                  <label for="addr-cp">Código postal</label>
+                  <input type="text" id="addr-cp" class="form-input" placeholder="Ej. 83000" inputmode="numeric" maxlength="5" autocomplete="postal-code" required>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="addr-referencias">Referencias <small class="label-hint">· opcional, ayuda al repartidor</small></label>
+                <input type="text" id="addr-referencias" class="form-input" placeholder="Ej. Casa blanca de dos pisos, entre calle Reyes y Juárez">
+              </div>
             </div>
 
             <!-- Forma de pago -->
@@ -844,6 +871,6 @@
     });
   </script>
   <!-- Cache-Busting Version Query Parameter for JS -->
-  <script src="app.js?v=34.0"></script>
+  <script src="app.js?v=35.0"></script>
 </body>
 </html>

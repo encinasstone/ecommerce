@@ -833,10 +833,22 @@ document.addEventListener('DOMContentLoaded', () => {
       const val = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
       const cliente = {
         name: val('stripe-client-name'), phone: val('stripe-client-phone'), email: val('stripe-client-email'),
-        city: val('stripe-client-city') || 'Hermosillo', address: val('stripe-client-address')
+        city: val('stripe-client-city') || 'Hermosillo',
+        calle: val('addr-calle'), numero: val('addr-numero'), interior: val('addr-interior'),
+        colonia: val('addr-colonia'), cp: val('addr-cp').replace(/\D/g, ''), referencias: val('addr-referencias')
       };
-      if (!cliente.name || !cliente.phone || !cliente.address || !cliente.email) {
-        step1Errors.textContent = 'Por favor completa nombre, teléfono, correo y dirección de entrega.';
+      if (!cliente.name || !cliente.phone || !cliente.email) {
+        step1Errors.textContent = 'Por favor completa nombre, teléfono y correo.';
+        return;
+      }
+      const faltan = [['calle', 'calle'], ['numero', 'número exterior'], ['colonia', 'colonia'], ['cp', 'código postal']]
+        .filter(([k]) => !cliente[k]).map(([, n]) => n);
+      if (faltan.length) {
+        step1Errors.textContent = `Falta en tu dirección: ${faltan.join(', ')}.`;
+        return;
+      }
+      if (!/^\d{5}$/.test(cliente.cp)) {
+        step1Errors.textContent = 'El código postal debe tener 5 números (ej. 83000).';
         return;
       }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cliente.email)) {

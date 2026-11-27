@@ -44,7 +44,12 @@ class PaymentIntentServlet < WEBrick::HTTPServlet::AbstractServlet
       return json(response, 400, error: { message: 'Configuración de mesa no válida.' })
     end
 
-    name, phone, city, address = s.('name', 100), s.('phone', 30), s.('city', 60), s.('address')
+    name, phone, city = s.('name', 100), s.('phone', 30), s.('city', 60)
+    calle, numero, colonia, cp = s.('calle', 120), s.('numero', 20), s.('colonia', 80), s.('cp', 10).gsub(/\D/, '')
+    interior = s.('interior', 30)
+    address = calle.empty? || numero.empty? || colonia.empty? || cp !~ /\A\d{5}\z/ ? '' :
+              "#{calle} #{numero}#{interior.empty? ? '' : " Int. #{interior}"}, Col. #{colonia}, C.P. #{cp}"
+    address += " (Ref: #{s.('referencias')})" unless address.empty? || s.('referencias').empty?
     email = s.('email', 120).downcase
     if data['action'] != 'cotizar' && [name, phone, city, address, email].any?(&:empty?) || data['action'] != 'cotizar' && email !~ /\A[^\s@]+@[^\s@]+\.[^\s@]+\z/
       return json(response, 400, error: { message: 'Faltan datos de contacto o de entrega.' })

@@ -141,7 +141,15 @@ export default async function handler(req, res) {
     const name = clean(body.name, 100);
     const phone = clean(body.phone, 30);
     const city = clean(body.city, 60);
-    const address = clean(body.address, 200);
+    // Dirección por partes (calle, número, colonia, C.P.); se arma también en una sola línea
+    const dir = {
+      calle: clean(body.calle, 120), numero: clean(body.numero, 20), interior: clean(body.interior, 30),
+      colonia: clean(body.colonia, 80), cp: clean(body.cp, 10).replace(/\D/g, ''), referencias: clean(body.referencias, 200)
+    };
+    if (!dir.calle || !dir.numero || !dir.colonia || !/^\d{5}$/.test(dir.cp)) {
+      return res.status(400).json({ error: { message: 'Revisa tu dirección: calle, número, colonia y código postal de 5 números.' } });
+    }
+    const address = `${dir.calle} ${dir.numero}${dir.interior ? ' Int. ' + dir.interior : ''}, Col. ${dir.colonia}, C.P. ${dir.cp}`;
     const email = clean(body.email, 120).toLowerCase();
     if (!name || !phone || !city || !address || !email) {
       return res.status(400).json({ error: { message: 'Faltan datos de contacto o de entrega.' } });
@@ -177,6 +185,12 @@ export default async function handler(req, res) {
       correo: email,
       ciudad: city,
       direccion: address,
+      calle: dir.calle,
+      numero_exterior: dir.numero,
+      numero_interior: dir.interior || '-',
+      colonia: dir.colonia,
+      codigo_postal: dir.cp,
+      referencias: dir.referencias || '-',
       modelo,
       acabado_base: NOMBRES.bases[baseCode],
       diseno_base: NOMBRES.diseno[disenoCode],
