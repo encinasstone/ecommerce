@@ -37,6 +37,9 @@ const NOMBRES = {
   diseno: { 'LISO': 'Liso', 'LAMBRIN': 'Lambrín' }
 };
 
+// Apartado: porcentaje del total que se cobra hoy; el resto se liquida al entregar
+const PORCENTAJE_APARTADO = 0.25;
+
 const ALLOWED_ORIGINS = [
   'https://encinasstone.com',
   'https://www.encinasstone.com'
@@ -102,23 +105,26 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: { message: 'Faltan datos de contacto o de entrega.' } });
     }
 
-    let totalMXN = matrix.basePrice + matrix.cubiertas[stoneCode] + matrix.bases[baseCode] + matrix.diseno[disenoCode];
+    const totalMXN = matrix.basePrice + matrix.cubiertas[stoneCode] + matrix.bases[baseCode] + matrix.diseno[disenoCode];
+    const modoPago = body.modoPago === 'total' ? 'total' : 'apartado';
+    let cobroMXN = modoPago === 'apartado' ? Math.round(totalMXN * PORCENTAJE_APARTADO) : totalMXN;
+    const saldoMXN = totalMXN - cobroMXN;
     const esPrueba = body.prueba === true;
     if (esPrueba) {
       // Solo en versiones de prueba de Vercel; en producción se rechaza
       if (process.env.VERCEL_ENV !== 'preview') {
         return res.status(400).json({ error: { message: 'Modo de prueba no disponible.' } });
       }
-      totalMXN = 50;
+      cobroMXN = 50;
     }
-    const amount = totalMXN * 100; // Stripe usa centavos
+    const amount = cobroMXN * 100; // Stripe usa centavos
 
     const modelo = `Mesa ${capacity} Personas (${matrix.dimensions})`;
     const params = new URLSearchParams();
     params.append('amount', String(amount));
     params.append('currency', 'mxn');
     params.append('payment_method_types[]', 'card');
-    params.append('description', `${esPrueba ? '[PRUEBA] ' : ''}Orden Encinas Stone: ${modelo} (${name})`);
+    params.append('description', `${esPrueba ? '[PRUEBA] ' : ''}${modoPago === 'apartado' ? 'Apartado 25%' : 'Pago total'} Encinas Stone: ${modelo} (${name})`);
     const metadata = {
       cliente: name,
       telefono: phone,
@@ -128,7 +134,10 @@ export default async function handler(req, res) {
       acabado_base: NOMBRES.bases[baseCode],
       diseno_base: NOMBRES.diseno[disenoCode],
       cubierta: `${NOMBRES.cubiertas[stoneCode]} (20 mm / 40 mm vista)`,
+      modo_pago: modoPago,
       total_mxn: String(totalMXN),
+      pagado_mxn: String(cobroMXN),
+      saldo_pendiente_mxn: String(esPrueba ? 0 : saldoMXN),
       prueba: esPrueba ? 'si' : 'no'
     };
     Object.keys(metadata).forEach(k => params.append(`metadata[${k}]`, metadata[k]));
@@ -149,7 +158,7 @@ export default async function handler(req, res) {
     }
 
     // Solo se regresa lo que el navegador necesita
-    return res.status(200).json({ client_secret: data.client_secret, amount: totalMXN });
+    return res.status(200).json({ client_secret: data.client_secret, amount: cobroMXN, total: totalMXN, saldo: saldoMXN, modoPago });
   } catch (err) {
     console.error('Vercel Stripe function error:', err);
     return res.status(500).json({ error: { message: 'Error al procesar la solicitud de pago.' } });

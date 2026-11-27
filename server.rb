@@ -47,6 +47,8 @@ class PaymentIntentServlet < WEBrick::HTTPServlet::AbstractServlet
     end
 
     total = m[:base] + m[:cubiertas][stone] + m[:bases][base] + m[:diseno][diseno]
+    modo = data['modoPago'] == 'total' ? 'total' : 'apartado'
+    cobro = modo == 'apartado' ? (total * 0.25).round : total
     modelo = "Mesa #{data['capacity'].to_i} Personas (#{m[:dim]})"
 
     uri = URI.parse('https://api.stripe.com/v1/payment_intents')
@@ -55,7 +57,7 @@ class PaymentIntentServlet < WEBrick::HTTPServlet::AbstractServlet
     req = Net::HTTP::Post.new(uri.path)
     req.basic_auth(STRIPE_SECRET_KEY, '')
     req.set_form_data(
-      'amount' => (total * 100).to_s,
+      'amount' => (cobro * 100).to_s,
       'currency' => 'mxn',
       'payment_method_types[]' => 'card',
       'description' => "Orden Encinas Stone: #{modelo} (#{name})",
@@ -63,12 +65,13 @@ class PaymentIntentServlet < WEBrick::HTTPServlet::AbstractServlet
       'metadata[ciudad]' => city, 'metadata[direccion]' => address,
       'metadata[modelo]' => modelo, 'metadata[base]' => base,
       'metadata[diseno]' => diseno, 'metadata[cubierta]' => stone,
-      'metadata[total_mxn]' => total.to_s
+      'metadata[total_mxn]' => total.to_s, 'metadata[modo_pago]' => modo,
+      'metadata[pagado_mxn]' => cobro.to_s, 'metadata[saldo_pendiente_mxn]' => (total - cobro).to_s
     )
     res = JSON.parse(http.request(req).body)
     return json(response, 502, error: { message: 'No se pudo iniciar el pago con Stripe.' }) unless res['client_secret']
 
-    json(response, 200, client_secret: res['client_secret'], amount: total)
+    json(response, 200, client_secret: res['client_secret'], amount: cobro, total: total, saldo: total - cobro, modoPago: modo)
   rescue => e
     json(response, 500, error: { message: e.message })
   end

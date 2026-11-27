@@ -293,6 +293,45 @@ document.addEventListener('DOMContentLoaded', () => {
     if (window.gtag && !IS_TEST) window.gtag('event', name, params);
   };
 
+  // Forma de pago: apartado (25% hoy, resto al entregar) o total. Debe coincidir con el servidor.
+  const PORCENTAJE_APARTADO = 0.25;
+  const getPayMode = () => {
+    const checked = document.querySelector('input[name="pay-mode"]:checked');
+    return checked && checked.value === 'total' ? 'total' : 'apartado';
+  };
+  const calculateRealTotal = () => {
+    const matrix = PRICING_MATRIX[state.capacity];
+    return matrix.basePrice + (matrix.cubiertas[state.stoneCode] || 0) +
+      (matrix.bases[state.baseCode] || 0) + (matrix.diseno[state.disenoCode] || 0);
+  };
+  const calculateAnticipo = () => Math.round(calculateRealTotal() * PORCENTAJE_APARTADO);
+  // Lo que se cobra hoy con la forma de pago elegida
+  const calculateCharge = () => {
+    if (IS_TEST) return TEST_AMOUNT;
+    return getPayMode() === 'total' ? calculateRealTotal() : calculateAnticipo();
+  };
+  const payButtonHTML = () => {
+    const label = getPayMode() === 'total' ? 'Pagar' : 'Apartar con';
+    return `<i class="fa-solid fa-lock"></i> <span id="stripe-btn-label">${label}</span> <span id="stripe-btn-amount">${formatMoney(calculateCharge())}</span>`;
+  };
+  const updatePayModeUI = () => {
+    const total = calculateRealTotal();
+    const anticipo = calculateAnticipo();
+    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    set('pay-mode-apartado-amount', formatMoney(anticipo));
+    set('pay-mode-total-amount', formatMoney(total));
+    set('pay-mode-saldo', formatMoney(total - anticipo));
+    const note = document.getElementById('pay-mode-note');
+    if (note) note.style.display = getPayMode() === 'apartado' ? '' : 'none';
+    document.querySelectorAll('.pay-mode-option').forEach(opt => {
+      const input = opt.querySelector('input');
+      opt.classList.toggle('active', !!(input && input.checked));
+    });
+    const btn = document.getElementById('btn-pay-stripe');
+    if (btn && !btn.disabled) btn.innerHTML = payButtonHTML();
+  };
+  document.querySelectorAll('input[name="pay-mode"]').forEach(r => r.addEventListener('change', updatePayModeUI));
+
   // Calculate Total Price
   const calculateTotal = () => {
     if (IS_TEST) return TEST_AMOUNT;
@@ -463,7 +502,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (modalSummaryTitle) modalSummaryTitle.textContent = `Mesa ${state.capacity} Personas (${matrix.dimensions})`;
     if (modalSummaryPrice) modalSummaryPrice.textContent = formattedTotal;
     if (modalSummaryDetails) modalSummaryDetails.textContent = `Base: ${state.baseName} (${state.disenoName}) • Cubierta: ${state.stoneName}`;
-    if (stripeBtnAmount) stripeBtnAmount.textContent = formattedTotal;
+    updatePayModeUI();
 
     updateTeslaHeaderIndicators();
     updateRenderStage();
@@ -705,6 +744,7 @@ document.addEventListener('DOMContentLoaded', () => {
             phone: phone,
             city: city,
             address: address,
+            modoPago: getPayMode(),
             prueba: IS_TEST
           })
         });
@@ -737,15 +777,19 @@ document.addEventListener('DOMContentLoaded', () => {
         if (result.error) {
           if (cardErrors) cardErrors.textContent = result.error.message;
           btnPay.disabled = false;
-          btnPay.innerHTML = `<i class="fa-solid fa-lock"></i> Pagar ${formatMoney(calculateTotal())} con Stripe`;
+          btnPay.innerHTML = payButtonHTML();
           return;
         }
 
         if (result.paymentIntent && result.paymentIntent.status === 'succeeded') {
           const orderId = `#ENC-${Math.floor(10000 + Math.random() * 90000)}`;
-          const totalAmount = formatMoney(calculateTotal());
+          const modoPago = getPayMode();
+          const pagadoHoy = calculateCharge();
+          const saldo = IS_TEST || modoPago === 'total' ? 0 : calculateRealTotal() - calculateAnticipo();
+          const totalAmount = formatMoney(pagadoHoy);
 
-          gaEvent('purchase', { ...gaMesa(), transaction_id: result.paymentIntent.id });
+          // A Meta y GA se manda el valor total de la mesa (también en apartados) para optimizar por mesas vendidas
+          gaEvent('purchase', { ...gaMesa(), transaction_id: result.paymentIntent.id, modo_pago: modoPago, pagado_hoy: pagadoHoy });
 
           // Trigger Meta Pixel Purchase Event
           if (window.fbq && !IS_TEST) {
@@ -753,13 +797,19 @@ document.addEventListener('DOMContentLoaded', () => {
               value: calculateTotal(),
               currency: 'MXN',
               content_name: `Mesa ${state.capacity} Personas`,
-              order_id: orderId
+              order_id: orderId,
+              modo_pago: modoPago
             });
           }
 
           // Update Success Modal Data
           document.getElementById('success-order-id').textContent = orderId;
           document.getElementById('success-paid-amount').textContent = totalAmount;
+          const saldoRow = document.getElementById('success-saldo-row');
+          if (saldoRow) {
+            saldoRow.style.display = saldo > 0 ? '' : 'none';
+            document.getElementById('success-saldo-amount').textContent = formatMoney(saldo);
+          }
 
           // Auto-Trigger WhatsApp Notification to 6624134300
           const whatsappMsg = `¡Nuevo Pago Confirmado por Stripe en Dashboard! 💳🎉\n\n` +
@@ -773,7 +823,9 @@ document.addEventListener('DOMContentLoaded', () => {
             `• Modelo: Mesa ${state.capacity} Personas (${matrix.dimensions})\n` +
             `• Base: ${state.baseName} (${state.disenoName})\n` +
             `• Cubierta: ${state.stoneName} (20 mm / 40 mm vista)\n` +
-            `💰 MONTO PAGADO Y APROBADO: ${totalAmount}\n\n` +
+            `💳 Forma de pago: ${modoPago === 'apartado' ? 'APARTADO 25%' : 'PAGO TOTAL'}\n` +
+            `💰 MONTO PAGADO Y APROBADO: ${totalAmount}\n` +
+            (saldo > 0 ? `🧾 SALDO A COBRAR AL ENTREGAR: ${formatMoney(saldo)}\n` : '') + `\n` +
             `✅ Reflejado en Dashboard de Stripe (Estatus: Succeeded)`;
 
           window.open(`https://wa.me/${OFFICIAL_WHATSAPP_NUMBER}?text=${encodeURIComponent(whatsappMsg)}`, '_blank');
@@ -786,18 +838,18 @@ document.addEventListener('DOMContentLoaded', () => {
           stripeForm.reset();
           stripeCardElement.clear();
           btnPay.disabled = false;
-          btnPay.innerHTML = `<i class="fa-solid fa-lock"></i> Pagar ${totalAmount} con Stripe`;
+          btnPay.innerHTML = payButtonHTML();
         } else {
           if (cardErrors) cardErrors.textContent = 'El pago requiere verificación adicional del banco.';
           btnPay.disabled = false;
-          btnPay.innerHTML = `<i class="fa-solid fa-lock"></i> Pagar ${formatMoney(calculateTotal())} con Stripe`;
+          btnPay.innerHTML = payButtonHTML();
         }
 
       } catch (err) {
         console.error('Stripe processing error:', err);
         if (cardErrors) cardErrors.textContent = err.message || 'Ocurrió un error al procesar el pago con el banco.';
         btnPay.disabled = false;
-        btnPay.innerHTML = `<i class="fa-solid fa-lock"></i> Pagar ${formatMoney(calculateTotal())} con Stripe`;
+        btnPay.innerHTML = payButtonHTML();
       }
     });
   }
