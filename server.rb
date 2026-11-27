@@ -42,7 +42,8 @@ class PaymentIntentServlet < WEBrick::HTTPServlet::AbstractServlet
     end
 
     name, phone, city, address = s.('name', 100), s.('phone', 30), s.('city', 60), s.('address')
-    if [name, phone, city, address].any?(&:empty?)
+    email = s.('email', 120).downcase
+    if [name, phone, city, address, email].any?(&:empty?) || email !~ /\A[^\s@]+@[^\s@]+\.[^\s@]+\z/
       return json(response, 400, error: { message: 'Faltan datos de contacto o de entrega.' })
     end
 
@@ -59,9 +60,10 @@ class PaymentIntentServlet < WEBrick::HTTPServlet::AbstractServlet
     req.set_form_data(
       'amount' => (cobro * 100).to_s,
       'currency' => 'mxn',
+      'receipt_email' => email,
       'payment_method_types[]' => 'card',
       'description' => "Orden Encinas Stone: #{modelo} (#{name})",
-      'metadata[cliente]' => name, 'metadata[telefono]' => phone,
+      'metadata[cliente]' => name, 'metadata[telefono]' => phone, 'metadata[correo]' => email,
       'metadata[ciudad]' => city, 'metadata[direccion]' => address,
       'metadata[modelo]' => modelo, 'metadata[base]' => base,
       'metadata[diseno]' => diseno, 'metadata[cubierta]' => stone,

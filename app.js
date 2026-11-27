@@ -332,6 +332,18 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   document.querySelectorAll('input[name="pay-mode"]').forEach(r => r.addEventListener('change', updatePayModeUI));
 
+  // Fecha estimada de entrega: hoy + 15 días hábiles (lunes a viernes)
+  const estimatedDeliveryText = () => {
+    const d = new Date();
+    let habiles = 0;
+    while (habiles < 15) {
+      d.setDate(d.getDate() + 1);
+      const day = d.getDay();
+      if (day !== 0 && day !== 6) habiles++;
+    }
+    return 'llega aprox. el ' + new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'long' }).format(d);
+  };
+
   // Calculate Total Price
   const calculateTotal = () => {
     if (IS_TEST) return TEST_AMOUNT;
@@ -503,6 +515,8 @@ document.addEventListener('DOMContentLoaded', () => {
     if (modalSummaryPrice) modalSummaryPrice.textContent = formattedTotal;
     if (modalSummaryDetails) modalSummaryDetails.textContent = `Base: ${state.baseName} (${state.disenoName}) • Cubierta: ${state.stoneName}`;
     updatePayModeUI();
+    const deliveryEl = document.getElementById('modal-delivery-date');
+    if (deliveryEl) deliveryEl.textContent = estimatedDeliveryText();
 
     updateTeslaHeaderIndicators();
     updateRenderStage();
@@ -635,6 +649,16 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  // Enlaces para cambiar entre pago en línea y pedido por WhatsApp
+  document.querySelectorAll('[data-switch-tab]').forEach(link => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      const target = document.getElementById(link.getAttribute('data-switch-tab'));
+      if (target) target.classList.add('active');
+    });
+  });
+
   // Modal Close Handlers
   document.querySelectorAll('.modal-close').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -706,14 +730,20 @@ document.addEventListener('DOMContentLoaded', () => {
       const nameInput = document.getElementById('stripe-client-name').value.trim();
       const phoneInput = document.getElementById('stripe-client-phone').value.trim();
       const addressInput = document.getElementById('stripe-client-address').value.trim();
+      const emailEl = document.getElementById('stripe-client-email');
+      const email = emailEl ? emailEl.value.trim() : '';
       const city = document.getElementById('stripe-client-city').value || 'Hermosillo';
 
       const name = nameInput;
       const phone = phoneInput;
       const address = addressInput;
 
-      if (!name || !phone || !address) {
-        if (cardErrors) cardErrors.textContent = 'Por favor completa nombre, teléfono y dirección de entrega.';
+      if (!name || !phone || !address || !email) {
+        if (cardErrors) cardErrors.textContent = 'Por favor completa nombre, teléfono, correo y dirección de entrega.';
+        return;
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        if (cardErrors) cardErrors.textContent = 'Revisa tu correo electrónico; parece incompleto.';
         return;
       }
 
@@ -727,7 +757,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
 
       btnPay.disabled = true;
-      btnPay.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Procesando Pago en Servidores de Stripe...`;
+      btnPay.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Procesando pago...`;
       if (cardErrors) cardErrors.textContent = '';
 
       try {
@@ -742,6 +772,7 @@ document.addEventListener('DOMContentLoaded', () => {
             disenoCode: state.disenoCode,
             name: name,
             phone: phone,
+            email: email,
             city: city,
             address: address,
             modoPago: getPayMode(),
@@ -766,6 +797,7 @@ document.addEventListener('DOMContentLoaded', () => {
             billing_details: {
               name: name,
               phone: phone,
+              email: email,
               address: {
                 city: city,
                 line1: address
@@ -782,7 +814,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         if (result.paymentIntent && result.paymentIntent.status === 'succeeded') {
-          const orderId = `#ENC-${Math.floor(10000 + Math.random() * 90000)}`;
+          // Número de orden ligado al pago en Stripe (se puede buscar en el panel de Stripe)
+          const orderId = `#ENC-${result.paymentIntent.id.slice(-8).toUpperCase()}`;
           const modoPago = getPayMode();
           const pagadoHoy = calculateCharge();
           const saldo = IS_TEST || modoPago === 'total' ? 0 : calculateRealTotal() - calculateAnticipo();
@@ -811,24 +844,10 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById('success-saldo-amount').textContent = formatMoney(saldo);
           }
 
-          // Auto-Trigger WhatsApp Notification to 6624134300
-          const whatsappMsg = `¡Nuevo Pago Confirmado por Stripe en Dashboard! 💳🎉\n\n` +
-            `📦 Orden: ${orderId}\n` +
-            `💳 PaymentIntent ID: ${result.paymentIntent.id}\n` +
-            `👤 Cliente: ${name}\n` +
-            `📞 Teléfono: ${phone}\n` +
-            `📍 Ciudad: ${city}\n` +
-            `🏠 Dirección: ${address}\n\n` +
-            `📐 ESPECIFICACIONES MESA ENCINAS:\n` +
-            `• Modelo: Mesa ${state.capacity} Personas (${matrix.dimensions})\n` +
-            `• Base: ${state.baseName} (${state.disenoName})\n` +
-            `• Cubierta: ${state.stoneName} (20 mm / 40 mm vista)\n` +
-            `💳 Forma de pago: ${modoPago === 'apartado' ? 'APARTADO 25%' : 'PAGO TOTAL'}\n` +
-            `💰 MONTO PAGADO Y APROBADO: ${totalAmount}\n` +
-            (saldo > 0 ? `🧾 SALDO A COBRAR AL ENTREGAR: ${formatMoney(saldo)}\n` : '') + `\n` +
-            `✅ Reflejado en Dashboard de Stripe (Estatus: Succeeded)`;
-
-          window.open(`https://wa.me/${OFFICIAL_WHATSAPP_NUMBER}?text=${encodeURIComponent(whatsappMsg)}`, '_blank');
+          const successTitle = document.getElementById('success-title');
+          if (successTitle) successTitle.textContent = modoPago === 'apartado' ? '¡Tu mesa está apartada!' : '¡Pago confirmado!';
+          const successSub = document.getElementById('success-subtitle');
+          if (successSub) successSub.textContent = `Recibimos tu pedido. Te enviamos el comprobante a ${email} y te contactaremos para agendar la entrega.`;
 
           // Hide Checkout Modal & Show Success Modal
           quoteModal.classList.remove('active');

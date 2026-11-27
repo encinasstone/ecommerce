@@ -101,8 +101,12 @@ export default async function handler(req, res) {
     const phone = clean(body.phone, 30);
     const city = clean(body.city, 60);
     const address = clean(body.address, 200);
-    if (!name || !phone || !city || !address) {
+    const email = clean(body.email, 120).toLowerCase();
+    if (!name || !phone || !city || !address || !email) {
       return res.status(400).json({ error: { message: 'Faltan datos de contacto o de entrega.' } });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ error: { message: 'El correo electrónico no es válido.' } });
     }
 
     const totalMXN = matrix.basePrice + matrix.cubiertas[stoneCode] + matrix.bases[baseCode] + matrix.diseno[disenoCode];
@@ -124,10 +128,12 @@ export default async function handler(req, res) {
     params.append('amount', String(amount));
     params.append('currency', 'mxn');
     params.append('payment_method_types[]', 'card');
+    params.append('receipt_email', email); // Stripe le manda su comprobante al cliente
     params.append('description', `${esPrueba ? '[PRUEBA] ' : ''}${modoPago === 'apartado' ? 'Apartado 25%' : 'Pago total'} Encinas Stone: ${modelo} (${name})`);
     const metadata = {
       cliente: name,
       telefono: phone,
+      correo: email,
       ciudad: city,
       direccion: address,
       modelo,

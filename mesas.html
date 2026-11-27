@@ -22,7 +22,7 @@
   <meta name="description" content="Personaliza tu mesa de comedor ideal en Encinas Stone. Previsualización multicapa en tiempo real en piedra natural y carpintería fina.">
   
   <!-- Cache-Busting Version Query Parameter for CSS -->
-  <link rel="stylesheet" href="styles.css?v=31.0">
+  <link rel="stylesheet" href="styles.css?v=32.0">
   
   <!-- Google Fonts: Playfair Display + Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -548,6 +548,31 @@
 
   </main>
 
+  <!-- Pie de página: datos del negocio (NMX-COE-001 / Profeco) -->
+  <footer class="site-footer">
+    <div class="site-footer-inner">
+      <div class="site-footer-col">
+        <div class="site-footer-brand">Encinas Stone</div>
+        <p>Mesas, cubiertas de piedra y carpintería fina hechas a pedido en Hermosillo, Sonora.</p>
+        <p class="site-footer-legal-name">César Encinas Castillo · RFC EICC720812T19</p>
+      </div>
+      <div class="site-footer-col">
+        <div class="site-footer-title">Taller y oficinas</div>
+        <p><i class="fa-solid fa-location-dot"></i> Blvd. Luz Valencia 163, Col. 4 de Marzo, C.P. 83105, Hermosillo, Sonora, México</p>
+        <p><i class="fa-solid fa-phone"></i> <a href="tel:+526624134300">662 413 4300</a></p>
+        <p><i class="fa-solid fa-envelope"></i> <a href="mailto:contactanos@encinasstone.com">contactanos@encinasstone.com</a></p>
+      </div>
+      <div class="site-footer-col">
+        <div class="site-footer-title">Compra segura</div>
+        <p><a href="/terminos">Términos de compra, entregas y garantía</a></p>
+        <p><a href="/aviso-de-privacidad">Aviso de privacidad</a></p>
+        <p><i class="fa-solid fa-lock"></i> Pagos procesados por Stripe</p>
+      </div>
+    </div>
+    <div class="site-footer-bottom">© 2026 Encinas Stone. Todos los derechos reservados.</div>
+  </footer>
+
+
   <!-- Sticky Bottom Order Bar -->
   <div class="sticky-order-bar">
     <div class="order-summary-brief">
@@ -581,8 +606,8 @@
       <button class="modal-close" class="close-modal-btn">&times;</button>
 
       <div class="checkout-header">
-        <h2 class="modal-title">Checkout Seguro Encinas Stone</h2>
-        <p class="modal-subtitle">Procesa tu pedido con garantía oficial y encriptación bancaria SSL 256-Bit.</p>
+        <h2 class="modal-title">Finaliza tu pedido</h2>
+        <p class="modal-subtitle">Recibes tu comprobante por correo al instante. 2 años de garantía en tu mesa.</p>
       </div>
 
       <!-- Live Order Brief Box inside Modal -->
@@ -591,18 +616,8 @@
         <div class="summary-item-price" id="modal-summary-price">$15,950 MXN</div>
         <div class="summary-item-sub" id="modal-summary-details">Base: Melamina Rosa Morada (Liso) • Cubierta: Melamina Blanca</div>
         <div class="summary-delivery-row">
-          <i class="fa-solid fa-truck"></i> Cobertura de entrega local incluida (Hermosillo, Guaymas, San Carlos, Kino)
+          <i class="fa-solid fa-truck"></i> <span>Entrega e instalación incluidas · <b id="modal-delivery-date">llega en aprox. 15 días hábiles</b></span>
         </div>
-      </div>
-
-      <!-- Payment Method Selection Tabs -->
-      <div class="payment-tabs">
-        <button class="tab-btn active" data-tab="stripe-tab">
-          <i class="fa-solid fa-shield-halved"></i> Pago Seguro
-        </button>
-        <button class="tab-btn" data-tab="whatsapp-tab">
-          <i class="fa-brands fa-whatsapp"></i> Pedido por WhatsApp
-        </button>
       </div>
 
       <!-- TAB 1: Stripe Payment Form (Custom Payment Flow / Stripe Elements) -->
@@ -617,6 +632,11 @@
               <label for="stripe-client-phone">Teléfono / WhatsApp</label>
               <input type="tel" id="stripe-client-phone" class="form-input" placeholder="Ej. 662 123 4567" required>
             </div>
+          </div>
+
+          <div class="form-group">
+            <label for="stripe-client-email">Correo electrónico <small class="label-hint">· aquí te llega tu comprobante</small></label>
+            <input type="email" id="stripe-client-email" class="form-input" placeholder="Ej. ana@gmail.com" autocomplete="email" required>
           </div>
 
           <div class="form-group">
@@ -658,8 +678,11 @@
 
           <!-- Stripe Credit/Debit Card Encrypted iFrame Container -->
           <div class="form-group">
-            <label>Datos de Tarjeta de Crédito / Débito <span class="badge-stripe-ssl"><i class="fa-solid fa-lock"></i> 256-Bit SSL</span></label>
-            <div id="stripe-card-element" class="stripe-element-container"></div>
+            <label>Tarjeta de crédito o débito</label>
+            <div class="secure-card-box">
+              <div class="secure-card-head"><i class="fa-solid fa-lock"></i> Pago seguro procesado por <strong>Stripe</strong></div>
+              <div id="stripe-card-element" class="stripe-element-container"></div>
+            </div>
             <div id="card-errors" class="stripe-error-message" role="alert"></div>
           </div>
 
@@ -675,13 +698,15 @@
           </button>
 
           <p class="stripe-legal-text">
-            <i class="fa-solid fa-shield-check"></i> Pago procesado con seguridad bancaria 3D Secure 2.0. Tus datos jamás se almacenan en nuestro servidor.
+            Encinas Stone no ve ni guarda los datos de tu tarjeta. Al pagar aceptas los <a href="/terminos" target="_blank">Términos de compra</a> y el <a href="/aviso-de-privacidad" target="_blank">Aviso de privacidad</a>.
           </p>
+          <p class="alt-order-link">¿Prefieres que te contactemos antes de pagar? <a href="#" data-switch-tab="whatsapp-tab">Enviar pedido por WhatsApp</a></p>
         </form>
       </div>
 
       <!-- TAB 2: Direct WhatsApp Order Form -->
       <div class="tab-content" id="whatsapp-tab">
+        <p class="alt-order-link alt-order-back"><a href="#" data-switch-tab="stripe-tab">&larr; Volver a pagar en línea</a></p>
         <form id="quote-form">
           <div class="form-group">
             <label for="client-name">Nombre Completo</label>
@@ -723,8 +748,8 @@
       <div class="success-icon-wrap">
         <i class="fa-solid fa-circle-check"></i>
       </div>
-      <h2 class="modal-title text-center">¡Pago Confirmado con Éxito!</h2>
-      <p class="modal-subtitle text-center">Hemos recibido tu orden y tu pago ha sido procesado de forma segura.</p>
+      <h2 class="modal-title text-center" id="success-title">¡Pago confirmado!</h2>
+      <p class="modal-subtitle text-center" id="success-subtitle">Recibimos tu pedido. Te enviamos el comprobante a tu correo y te contactaremos para agendar la entrega.</p>
 
       <div class="success-order-details">
         <div class="success-row">
@@ -775,6 +800,6 @@
     });
   </script>
   <!-- Cache-Busting Version Query Parameter for JS -->
-  <script src="app.js?v=32.0"></script>
+  <script src="app.js?v=33.0"></script>
 </body>
 </html>
