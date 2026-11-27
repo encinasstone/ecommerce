@@ -2507,3 +2507,49 @@ body {
 .address-title { font-size: 0.85rem; font-weight: 700; color: var(--color-negro-vino); margin-bottom: 10px; }
 .form-row-fixed { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .form-row-colonia { grid-template-columns: 1.6fr 1fr; }
+
+/* ==========================================================================
+   CHECKOUT DE PANTALLA COMPLETA
+   ========================================================================== */
+body.checkout-open { overflow: hidden; }
+.modal-overlay.checkout-fullscreen { display: block; padding: 0; background: #f6f4f5; backdrop-filter: none; overflow-y: auto; -webkit-overflow-scrolling: touch; z-index: 300; }
+.checkout-topbar { position: sticky; top: 0; z-index: 10; height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; background: #fff; border-bottom: 1px solid var(--border-light); }
+.checkout-back { background: none; border: none; display: flex; align-items: center; gap: 8px; font: 600 0.85rem var(--font-body); color: var(--color-negro-vino); cursor: pointer; padding: 8px 0; }
+.checkout-logo { height: 26px; width: auto; position: absolute; left: 50%; transform: translateX(-50%); }
+.checkout-secure { font-size: 0.78rem; color: #2E7D32; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.checkout-layout { max-width: 1120px; margin: 0 auto; padding: 28px 20px 64px; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 28px; align-items: start; }
+.checkout-fullscreen .checkout-main { order: 1; max-width: none; max-height: none; overflow: visible; transform: none !important; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); padding: 28px 30px; }
+.checkout-aside { order: 2; position: sticky; top: 84px; background: #fff; border-radius: var(--radius-md); box-shadow: var(--shadow-sm); padding: 16px 18px; }
+.checkout-summary-details > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 0.88rem; font-weight: 700; color: var(--color-negro-vino); }
+.checkout-summary-details > summary::-webkit-details-marker { display: none; }
+.checkout-summary-details > summary i.fa-receipt { color: var(--color-guinda-encinas); margin-right: 6px; }
+.checkout-summary-toggle { display: flex; align-items: center; gap: 8px; }
+.checkout-summary-toggle .fa-chevron-down { font-size: 0.75rem; transition: transform 0.2s ease; }
+.checkout-summary-details[open] .checkout-summary-toggle .fa-chevron-down { transform: rotate(180deg); }
+.checkout-summary-body { margin-top: 12px; }
+.checkout-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: var(--radius-sm); overflow: hidden; background: #111; margin-bottom: 12px; }
+.checkout-stage .layered-stage { max-width: none; width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
+.checkout-stage .layer-dimension-largo, .checkout-stage .layer-dimension-ancho { display: none !important; }
+.checkout-aside .modal-order-summary-box { margin-bottom: 12px; }
+.checkout-trust { list-style: none; padding: 0; margin: 0; font-size: 0.76rem; color: var(--text-muted); line-height: 1.4; }
+.checkout-trust li { display: flex; gap: 8px; padding: 6px 0; border-top: 1px solid var(--border-light); }
+.checkout-trust i { color: var(--color-guinda-encinas); width: 16px; margin-top: 2px; }
+.checkout-trust a { color: var(--color-guinda-encinas); }
+@media (min-width: 901px) {
+  .checkout-summary-details > summary { pointer-events: none; }
+  .checkout-summary-toggle { display: none; }
+}
+@media (max-width: 900px) {
+  .checkout-layout { grid-template-columns: 1fr; padding: 12px 12px 48px; gap: 12px; }
+  .checkout-aside { order: 0; position: static; padding: 14px 14px; }
+  .checkout-fullscreen .checkout-main { padding: 22px 16px; }
+  .checkout-topbar { padding: 0 14px; height: 56px; }
+  .checkout-logo { height: 22px; }
+}
+@media (max-width: 420px) {
+  .checkout-secure span { display: none; }
+  .checkout-secure { font-size: 0.95rem; }
+}
+
+.checkout-back .lbl-short { display: none; }
+@media (max-width: 600px) { .checkout-back .lbl-long { display: none; } .checkout-back .lbl-short { display: inline; } }

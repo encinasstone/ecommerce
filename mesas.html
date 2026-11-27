@@ -22,7 +22,7 @@
   <meta name="description" content="Personaliza tu mesa de comedor ideal en Encinas Stone. Previsualización multicapa en tiempo real en piedra natural y carpintería fina.">
   
   <!-- Cache-Busting Version Query Parameter for CSS -->
-  <link rel="stylesheet" href="styles.css?v=34.0">
+  <link rel="stylesheet" href="styles.css?v=35.0">
   
   <!-- Google Fonts: Playfair Display + Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -601,23 +601,48 @@
   </div>
 
   <!-- Modal: Formulario de Orden & Pasarela de Pago Stripe Elements -->
-  <div class="modal-overlay" id="quote-modal">
-    <div class="modal-card modal-checkout-card">
-      <button class="modal-close" class="close-modal-btn">&times;</button>
+  <div class="modal-overlay checkout-fullscreen" id="quote-modal" role="dialog" aria-label="Finaliza tu pedido">
+    <header class="checkout-topbar">
+      <button type="button" class="checkout-back" id="checkout-back"><i class="fa-solid fa-arrow-left"></i> <span class="lbl-long">Volver a mi mesa</span><span class="lbl-short">Volver</span></button>
+      <img src="assets/LOGOS/Recurso%202.png" alt="Encinas Stone" class="checkout-logo">
+      <span class="checkout-secure"><i class="fa-solid fa-lock"></i> <span>Pago seguro</span></span>
+    </header>
+
+    <div class="checkout-layout">
+      <!-- Resumen de la mesa (derecha en computadora, arriba y plegable en celular) -->
+      <aside class="checkout-aside">
+        <details class="checkout-summary-details" id="checkout-summary-details">
+          <summary>
+            <span><i class="fa-solid fa-receipt"></i> Resumen de tu mesa</span>
+            <span class="checkout-summary-toggle"><b id="checkout-aside-price">$16,750 MXN</b> <i class="fa-solid fa-chevron-down"></i></span>
+          </summary>
+          <div class="checkout-summary-body">
+            <div class="checkout-stage" id="checkout-stage"></div>
+      <div class="modal-order-summary-box">
+              <div class="summary-item-title" id="modal-summary-title">Mesa 4 Personas (130 x 90 cm)</div>
+              <div class="summary-item-price" id="modal-summary-price">$16,750 MXN</div>
+              <div class="summary-item-sub" id="modal-summary-details">Base: Melamina Rosa Morada (Liso) • Cubierta: Melamina Blanca</div>
+              <div class="summary-delivery-row">
+                <i class="fa-solid fa-truck"></i> <span>Entrega e instalación incluidas · <b id="modal-delivery-date">llega en aprox. 15 días hábiles</b></span>
+              </div>
+            </div>
+
+            <ul class="checkout-trust">
+              <li><i class="fa-solid fa-shield-halved"></i> <span>2 años de garantía en tu mesa</span></li>
+              <li><i class="fa-solid fa-truck"></i> <span>Entrega e instalación incluidas en Hermosillo, Guaymas, San Carlos y Kino</span></li>
+              <li><i class="fa-solid fa-envelope-circle-check"></i> <span>Comprobante de pago a tu correo al instante</span></li>
+              <li><i class="fa-solid fa-rotate-left"></i> <span>Cancelación sin costo en las primeras 48 horas</span></li>
+              <li><i class="fa-solid fa-location-dot"></i> <span>Taller en Blvd. Luz Valencia 163, Col. 4 de Marzo, Hermosillo · <a href="tel:+526624134300">662 413 4300</a></span></li>
+            </ul>
+          </div>
+        </details>
+      </aside>
+
+    <div class="modal-card modal-checkout-card checkout-main">
 
       <div class="checkout-header">
         <h2 class="modal-title">Finaliza tu pedido</h2>
         <p class="modal-subtitle">Recibes tu comprobante por correo al instante. 2 años de garantía en tu mesa.</p>
-      </div>
-
-      <!-- Live Order Brief Box inside Modal -->
-      <div class="modal-order-summary-box">
-        <div class="summary-item-title" id="modal-summary-title">Mesa 4 Personas (130 x 90 cm)</div>
-        <div class="summary-item-price" id="modal-summary-price">$16,750 MXN</div>
-        <div class="summary-item-sub" id="modal-summary-details">Base: Melamina Rosa Morada (Liso) • Cubierta: Melamina Blanca</div>
-        <div class="summary-delivery-row">
-          <i class="fa-solid fa-truck"></i> <span>Entrega e instalación incluidas · <b id="modal-delivery-date">llega en aprox. 15 días hábiles</b></span>
-        </div>
       </div>
 
       <!-- TAB 1: Stripe Payment Form (Custom Payment Flow / Stripe Elements) -->
@@ -811,6 +836,7 @@
       </div>
 
     </div>
+    </div>
   </div>
 
   <!-- Modal: Payment Confirmation Success Modal -->
@@ -871,6 +897,6 @@
     });
   </script>
   <!-- Cache-Busting Version Query Parameter for JS -->
-  <script src="app.js?v=35.0"></script>
+  <script src="app.js?v=36.0"></script>
 </body>
 </html>

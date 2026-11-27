@@ -692,7 +692,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (btnOpenQuote) {
     btnOpenQuote.addEventListener('click', () => {
       updateUI();
-      quoteModal.classList.add('active');
+      abrirCheckout();
       resetCheckout();
       if (!window.__codigosCargados) {
         window.__codigosCargados = true;
@@ -735,6 +735,40 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
+  // ===== Checkout de pantalla completa: imagen de la mesa, bloqueo de scroll y botón "atrás" del celular =====
+  const checkoutDetails = document.getElementById('checkout-summary-details');
+  const copiarImagenMesa = () => {
+    const destino = document.getElementById('checkout-stage');
+    const origen = document.getElementById('layered-stage');
+    if (!destino || !origen) return;
+    const copia = origen.cloneNode(true);
+    copia.removeAttribute('id');
+    copia.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+    copia.querySelectorAll('button, .view-controls').forEach(el => el.remove());
+    destino.innerHTML = '';
+    destino.appendChild(copia);
+  };
+  const ocultarCheckout = () => {
+    quoteModal.classList.remove('active');
+    document.body.classList.remove('checkout-open');
+  };
+  const abrirCheckout = () => {
+    copiarImagenMesa();
+    setText('checkout-aside-price', formatMoney(calculateTotal()));
+    if (checkoutDetails) checkoutDetails.open = window.innerWidth > 900;
+    quoteModal.classList.add('active');
+    quoteModal.scrollTop = 0;
+    document.body.classList.add('checkout-open');
+    if (!(history.state && history.state.checkout)) history.pushState({ checkout: true }, '', window.location.href);
+  };
+  const cerrarCheckout = () => {
+    if (history.state && history.state.checkout) history.back(); // dispara popstate y se oculta
+    else ocultarCheckout();
+  };
+  window.addEventListener('popstate', () => { if (quoteModal.classList.contains('active')) ocultarCheckout(); });
+  const checkoutBack = document.getElementById('checkout-back');
+  if (checkoutBack) checkoutBack.addEventListener('click', cerrarCheckout);
+
   // Modal Close Handlers
   document.querySelectorAll('.modal-close').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -745,7 +779,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   document.querySelectorAll('.modal-overlay').forEach(modal => {
     modal.addEventListener('click', (e) => {
-      if (e.target === modal) modal.classList.remove('active');
+      if (e.target === modal && modal !== quoteModal) modal.classList.remove('active');
     });
   });
 
@@ -932,7 +966,8 @@ document.addEventListener('DOMContentLoaded', () => {
     setText('success-saldo-amount', formatMoney(saldo));
     setText('success-title', modoPago === 'apartado' ? '¡Tu mesa está apartada!' : '¡Pago confirmado!');
     setText('success-subtitle', `Recibimos tu pedido. ${email ? `Te enviamos el comprobante a ${email} y te` : 'Te'} contactaremos para agendar la entrega.`);
-    quoteModal.classList.remove('active');
+    ocultarCheckout();
+    if (history.state && history.state.checkout) history.replaceState({}, '', window.location.href);
     if (successModal) successModal.classList.add('active');
   };
 
@@ -1038,7 +1073,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
       }
       window.open(`https://wa.me/${OFFICIAL_WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`, '_blank');
-      quoteModal.classList.remove('active');
+      cerrarCheckout();
       quoteForm.reset();
     });
   }
