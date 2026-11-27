@@ -11,35 +11,10 @@ document.addEventListener('DOMContentLoaded', () => {
   // Live Stripe Credentials Provided by User
   const STRIPE_PUBLIC_KEY = 'pk_live_51U5r0eJVkBupjVaLqmnifSEsOF8JgE0nkCXsO4htubbP091zoS8d8jZuHJQ7Qye6QxG4EVpCuBmbpzD56NIs6vj400seE5dOGW';
 
-  // Initialize Official Stripe.js Instance
+  // Stripe.js (el formulario de pago se crea al llegar al paso 2 del checkout)
   let stripe = null;
-  let stripeElements = null;
-  let stripeCardElement = null;
-
   try {
-    if (typeof Stripe !== 'undefined') {
-      stripe = Stripe(STRIPE_PUBLIC_KEY);
-      stripeElements = stripe.elements();
-      
-      // Custom Styled Card Input Field
-      stripeCardElement = stripeElements.create('card', {
-        style: {
-          base: {
-            fontSize: '16px',
-            color: '#250016',
-            fontFamily: "'Inter', sans-serif",
-            fontWeight: '500',
-            '::placeholder': {
-              color: '#8e888d'
-            }
-          },
-          invalid: {
-            color: '#D81B60',
-            iconColor: '#D81B60'
-          }
-        }
-      });
-    }
+    if (typeof Stripe !== 'undefined') stripe = Stripe(STRIPE_PUBLIC_KEY);
   } catch (err) {
     console.warn('Stripe SDK initialization warning:', err);
   }
@@ -132,71 +107,71 @@ document.addEventListener('DOMContentLoaded', () => {
   const PRICING_MATRIX = {
     4: {
       sizeName: 'Chica',
-      basePrice: 15950,
+      basePrice: 16750,
       dimensions: '130 x 90 cm',
       cubiertas: {
         'MEL BLANCA': 0,
         'MEL NEGRA': 0,
-        'DALLAS': 2850,
-        'DIAMOND': 3400,
-        'SGABRIEL': 3400,
-        'CTT LIGHT': 4350
+        'DALLAS': 3000,
+        'DIAMOND': 3550,
+        'SGABRIEL': 3550,
+        'CTT LIGHT': 4550
       },
       bases: {
         'POLAR': 0,
         'ROSA': 0,
         'MOCZAN': 0,
-        'PAROTA': 3700
+        'PAROTA': 3900
       },
       diseno: {
         'LISO': 0,
-        'LAMBRIN': 2600
+        'LAMBRIN': 2750
       }
     },
     6: {
       sizeName: 'Mediana',
-      basePrice: 19800,
+      basePrice: 20800,
       dimensions: '160 x 100 cm',
       cubiertas: {
         'MEL BLANCA': 0,
         'MEL NEGRA': 0,
-        'DALLAS': 4100,
-        'DIAMOND': 5000,
-        'SGABRIEL': 5000,
-        'CTT LIGHT': 6900
+        'DALLAS': 4300,
+        'DIAMOND': 5250,
+        'SGABRIEL': 5250,
+        'CTT LIGHT': 7250
       },
       bases: {
         'POLAR': 0,
         'ROSA': 0,
         'MOCZAN': 0,
-        'PAROTA': 3000
+        'PAROTA': 3150
       },
       diseno: {
         'LISO': 0,
-        'LAMBRIN': 3800
+        'LAMBRIN': 4000
       }
     },
     8: {
       sizeName: 'Grande',
-      basePrice: 24100,
+      basePrice: 25300,
       dimensions: '230 x 125 cm',
       cubiertas: {
         'MEL BLANCA': 0,
         'MEL NEGRA': 0,
-        'DALLAS': 8800,
-        'DIAMOND': 10600,
-        'SGABRIEL': 10600,
-        'CTT LIGHT': 14400
+        'DALLAS': 9250,
+        'DIAMOND': 11150,
+        'SGABRIEL': 11150,
+        'CTT LIGHT': 15100
       },
       bases: {
         'POLAR': 0,
         'ROSA': 0,
         'MOCZAN': 0,
-        'PAROTA': 4600
+        'PAROTA': 4850
       },
       diseno: {
         'LISO': 0,
-        'LAMBRIN': 4600
+        'LAMBRIN': 4850
       }
     }
   };
@@ -293,44 +268,156 @@ document.addEventListener('DOMContentLoaded', () => {
     if (window.gtag && !IS_TEST) window.gtag('event', name, params);
   };
 
-  // Forma de pago: apartado (25% hoy, resto al entregar) o total. Debe coincidir con el servidor.
+  // ===== Checkout: formas de pago, código promocional y totales (el servidor recalcula todo) =====
+  // apartado: 25% hoy y resto al entregar · contado: total hoy (aplica CONTADO5) · meses: 3 o 6 MSI a precio de lista
   const PORCENTAJE_APARTADO = 0.25;
+  const API_PAGOS = '/api/create-payment-intent';
+  let promo = null; // { codigo, pct, label } ya validado por el servidor
+
   const getPayMode = () => {
     const checked = document.querySelector('input[name="pay-mode"]:checked');
-    return checked && checked.value === 'total' ? 'total' : 'apartado';
+    const v = checked ? checked.value : 'apartado';
+    return ['apartado', 'contado', 'meses'].includes(v) ? v : 'apartado';
+  };
+  const setPayMode = (modo) => {
+    const r = document.querySelector(`input[name="pay-mode"][value="${modo}"]`);
+    if (r) r.checked = true;
   };
   const calculateRealTotal = () => {
     const matrix = PRICING_MATRIX[state.capacity];
     return matrix.basePrice + (matrix.cubiertas[state.stoneCode] || 0) +
       (matrix.bases[state.baseCode] || 0) + (matrix.diseno[state.disenoCode] || 0);
   };
-  const calculateAnticipo = () => Math.round(calculateRealTotal() * PORCENTAJE_APARTADO);
-  // Lo que se cobra hoy con la forma de pago elegida
-  const calculateCharge = () => {
-    if (IS_TEST) return TEST_AMOUNT;
-    return getPayMode() === 'total' ? calculateRealTotal() : calculateAnticipo();
+  // Mismo cálculo que el servidor (solo para mostrar)
+  const checkoutQuote = (modo = getPayMode()) => {
+    const precioLista = calculateRealTotal();
+    const pct = promo && modo === 'contado' ? promo.pct : 0;
+    const descuento = Math.round(precioLista * pct / 100);
+    const total = precioLista - descuento;
+    const cobroHoy = modo === 'apartado' ? Math.round(total * PORCENTAJE_APARTADO) : total;
+    return { precioLista, descuento, total, cobroHoy, saldo: total - cobroHoy };
   };
-  const payButtonHTML = () => {
-    const label = getPayMode() === 'total' ? 'Pagar' : 'Apartar con';
-    return `<i class="fa-solid fa-lock"></i> <span id="stripe-btn-label">${label}</span> <span id="stripe-btn-amount">${formatMoney(calculateCharge())}</span>`;
+  const setText = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+  const showEl = (id, visible) => { const el = document.getElementById(id); if (el) el.style.display = visible ? '' : 'none'; };
+  const promoMessage = (msg, ok) => {
+    const el = document.getElementById('promo-message');
+    if (!el) return;
+    el.textContent = msg || '';
+    el.className = 'promo-message' + (ok ? ' promo-message-ok' : '');
   };
+
   const updatePayModeUI = () => {
-    const total = calculateRealTotal();
-    const anticipo = calculateAnticipo();
-    const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-    set('pay-mode-apartado-amount', formatMoney(anticipo));
-    set('pay-mode-total-amount', formatMoney(total));
-    set('pay-mode-saldo', formatMoney(total - anticipo));
-    const note = document.getElementById('pay-mode-note');
-    if (note) note.style.display = getPayMode() === 'apartado' ? '' : 'none';
+    const modo = getPayMode();
+    const lista = calculateRealTotal();
+    const apartado = checkoutQuote('apartado');
+    const contado = checkoutQuote('contado');
+    setText('pay-mode-apartado-amount', formatMoney(IS_TEST ? TEST_AMOUNT : apartado.cobroHoy));
+    setText('pay-mode-contado-amount', formatMoney(IS_TEST ? TEST_AMOUNT : contado.cobroHoy));
+    setText('pay-mode-meses-amount', formatMoney(Math.round(lista / 6)));
+    setText('pay-mode-contado-tag', promo ? `Ahorras ${formatMoney(contado.descuento)}` : '5% menos con CONTADO5');
+    setText('pay-mode-saldo', formatMoney(apartado.saldo));
+    showEl('pay-mode-note', modo === 'apartado');
+    showEl('pay-mode-note-meses', modo === 'meses');
     document.querySelectorAll('.pay-mode-option').forEach(opt => {
       const input = opt.querySelector('input');
       opt.classList.toggle('active', !!(input && input.checked));
     });
-    const btn = document.getElementById('btn-pay-stripe');
-    if (btn && !btn.disabled) btn.innerHTML = payButtonHTML();
+
+    // Código aplicado
+    showEl('promo-applied', !!promo);
+    document.querySelectorAll('.promo-input-row').forEach(r => { r.style.display = promo ? 'none' : ''; });
+    if (promo) setText('promo-applied-text', `${promo.codigo} aplicado · ${promo.label}`);
+    document.querySelectorAll('.promo-chip-btn').forEach(b => {
+      const activo = promo && promo.codigo === b.getAttribute('data-promo');
+      b.textContent = activo ? 'Aplicado' : 'Aplicar';
+      b.disabled = !!activo;
+    });
+
+    // Resumen
+    const q = checkoutQuote(modo);
+    setText('tot-lista', formatMoney(q.precioLista));
+    showEl('tot-descuento-row', q.descuento > 0);
+    if (promo) setText('tot-descuento-label', `Descuento ${promo.codigo}`);
+    setText('tot-descuento', '-' + formatMoney(q.descuento));
+    setText('tot-hoy-label', modo === 'meses' ? 'Total a meses' : 'Pagas hoy');
+    setText('tot-hoy', formatMoney(IS_TEST ? TEST_AMOUNT : q.cobroHoy));
+    showEl('tot-saldo-row', modo === 'apartado');
+    setText('tot-saldo', formatMoney(q.saldo));
   };
-  document.querySelectorAll('input[name="pay-mode"]').forEach(r => r.addEventListener('change', updatePayModeUI));
+
+  const cotizarEnServidor = async (codigo, modo) => {
+    const res = await fetch(API_PAGOS, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'cotizar', capacity: state.capacity, stoneCode: state.stoneCode,
+        baseCode: state.baseCode, disenoCode: state.disenoCode, modoPago: modo, codigo
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data.error && data.error.message) || 'No se pudo validar el código.');
+    return data;
+  };
+
+  const renderCodigosDisponibles = (lista) => {
+    const cont = document.getElementById('promo-available-list');
+    if (!cont || !Array.isArray(lista) || !lista.length) return;
+    cont.innerHTML = '';
+    lista.forEach(c => {
+      const chip = document.createElement('div');
+      chip.className = 'promo-chip';
+      const txt = document.createElement('div');
+      txt.className = 'promo-chip-text';
+      const strong = document.createElement('strong'); strong.textContent = c.codigo;
+      const small = document.createElement('small'); small.textContent = c.label;
+      txt.append(strong, small);
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'promo-chip-btn'; btn.setAttribute('data-promo', c.codigo); btn.textContent = 'Aplicar';
+      chip.append(txt, btn);
+      cont.appendChild(chip);
+    });
+    updatePayModeUI();
+  };
+
+  const aplicarCodigo = async (codigoRaw) => {
+    const codigo = String(codigoRaw || '').trim().toUpperCase().replace(/\s+/g, '');
+    if (!codigo) { promoMessage('Escribe un código.'); return; }
+    promoMessage('Validando código...');
+    try {
+      let data = await cotizarEnServidor(codigo, getPayMode());
+      let cambioAContado = false;
+      if (!data.codigo && data.requiereContado) {
+        data = await cotizarEnServidor(codigo, 'contado');
+        cambioAContado = !!data.codigo;
+      }
+      if (!data.codigo) { promo = null; promoMessage(data.avisoCodigo || 'Ese código no es válido.'); updatePayModeUI(); return; }
+      promo = { codigo: data.codigo, pct: data.pct, label: (data.codigosDisponibles || []).find(c => c.codigo === data.codigo)?.label || `${data.pct}% de descuento` };
+      if (cambioAContado) setPayMode('contado');
+      promoMessage(cambioAContado ? 'Listo. Cambiamos tu forma de pago a contado para aplicar el descuento.' : 'Código aplicado.', true);
+      gaEvent('select_promotion', { promotion_id: promo.codigo, promotion_name: promo.label });
+      updatePayModeUI();
+    } catch (err) {
+      promoMessage(err.message);
+    }
+  };
+
+  document.querySelectorAll('input[name="pay-mode"]').forEach(r => r.addEventListener('change', () => {
+    if (promo && getPayMode() !== 'contado') {
+      promoMessage(`${promo.codigo} aplica solo pagando el total de contado; lo quitamos de tu pedido.`);
+      promo = null;
+    }
+    updatePayModeUI();
+  }));
+  document.addEventListener('click', (e) => {
+    const chip = e.target.closest('.promo-chip-btn');
+    if (chip) { e.preventDefault(); aplicarCodigo(chip.getAttribute('data-promo')); }
+  });
+  const promoApplyBtn = document.getElementById('promo-apply-btn');
+  if (promoApplyBtn) promoApplyBtn.addEventListener('click', () => aplicarCodigo(document.getElementById('promo-input').value));
+  const promoInput = document.getElementById('promo-input');
+  if (promoInput) promoInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); aplicarCodigo(promoInput.value); } });
+  const promoRemoveBtn = document.getElementById('promo-remove-btn');
+  if (promoRemoveBtn) promoRemoveBtn.addEventListener('click', () => { promo = null; promoMessage(''); updatePayModeUI(); });
 
   // Fecha estimada de entrega: hoy + 15 días hábiles (lunes a viernes)
   const estimatedDeliveryText = () => {
@@ -522,21 +609,6 @@ document.addEventListener('DOMContentLoaded', () => {
     updateRenderStage();
   };
 
-  // Mount Stripe Card Element when modal opens
-  let isCardMounted = false;
-  const mountStripeCard = () => {
-    if (stripeCardElement && !isCardMounted && document.getElementById('stripe-card-element')) {
-      stripeCardElement.mount('#stripe-card-element');
-      isCardMounted = true;
-
-      stripeCardElement.on('change', (event) => {
-        if (cardErrors) {
-          cardErrors.textContent = event.error ? event.error.message : '';
-        }
-      });
-    }
-  };
-
   // Preload Assets
   const preloadLayerAssets = () => {
     ['AMPLIA', 'PICADA', 'BAJA'].forEach(v => {
@@ -621,7 +693,11 @@ document.addEventListener('DOMContentLoaded', () => {
     btnOpenQuote.addEventListener('click', () => {
       updateUI();
       quoteModal.classList.add('active');
-      setTimeout(mountStripeCard, 100);
+      resetCheckout();
+      if (!window.__codigosCargados) {
+        window.__codigosCargados = true;
+        cotizarEnServidor('', getPayMode()).then(d => renderCodigosDisponibles(d.codigosDisponibles)).catch(() => { window.__codigosCargados = false; });
+      }
 
       gaEvent('begin_checkout', gaMesa());
 
@@ -722,148 +798,175 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Live Stripe Payment Submission (Routed to 6624134300)
+  // ===== Pago en dos pasos: 1) datos y forma de pago → el servidor crea el pago · 2) Payment Element (tarjeta, Apple Pay, Google Pay, meses) =====
+  let paymentElements = null;
+  let paymentElement = null;
+  let pagoActual = null; // respuesta del servidor: { client_secret, amount, total, saldo, codigo, modoPago, ... }
+  let clienteActual = null;
+  const step1Errors = document.getElementById('step1-errors');
+  const btnContinue = document.getElementById('btn-continue-pay');
+  const btnPay = document.getElementById('btn-pay-stripe');
+
+  const payButtonHTML = () => {
+    if (!pagoActual) return '<i class="fa-solid fa-lock"></i> Pagar';
+    const label = { apartado: 'Apartar con', contado: 'Pagar', meses: 'Pagar' }[pagoActual.modoPago] || 'Pagar';
+    return `<i class="fa-solid fa-lock"></i> <span id="stripe-btn-label">${label}</span> <span id="stripe-btn-amount">${formatMoney(pagoActual.amount)}</span>`;
+  };
+
+  const resetCheckout = () => {
+    if (paymentElement) { try { paymentElement.destroy(); } catch (e) {} }
+    paymentElement = null; paymentElements = null; pagoActual = null;
+    showEl('checkout-step-1', true);
+    showEl('checkout-step-2', false);
+    if (step1Errors) step1Errors.textContent = '';
+    if (cardErrors) cardErrors.textContent = '';
+    if (btnContinue) { btnContinue.disabled = false; btnContinue.innerHTML = 'Continuar al pago <i class="fa-solid fa-arrow-right"></i>'; }
+    updatePayModeUI();
+  };
+
+  const btnBack = document.getElementById('btn-back-step1');
+  if (btnBack) btnBack.addEventListener('click', (e) => { e.preventDefault(); resetCheckout(); });
+
   if (stripeForm) {
     stripeForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-
-      const nameInput = document.getElementById('stripe-client-name').value.trim();
-      const phoneInput = document.getElementById('stripe-client-phone').value.trim();
-      const addressInput = document.getElementById('stripe-client-address').value.trim();
-      const emailEl = document.getElementById('stripe-client-email');
-      const email = emailEl ? emailEl.value.trim() : '';
-      const city = document.getElementById('stripe-client-city').value || 'Hermosillo';
-
-      const name = nameInput;
-      const phone = phoneInput;
-      const address = addressInput;
-
-      if (!name || !phone || !address || !email) {
-        if (cardErrors) cardErrors.textContent = 'Por favor completa nombre, teléfono, correo y dirección de entrega.';
+      const val = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+      const cliente = {
+        name: val('stripe-client-name'), phone: val('stripe-client-phone'), email: val('stripe-client-email'),
+        city: val('stripe-client-city') || 'Hermosillo', address: val('stripe-client-address')
+      };
+      if (!cliente.name || !cliente.phone || !cliente.address || !cliente.email) {
+        step1Errors.textContent = 'Por favor completa nombre, teléfono, correo y dirección de entrega.';
         return;
       }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        if (cardErrors) cardErrors.textContent = 'Revisa tu correo electrónico; parece incompleto.';
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cliente.email)) {
+        step1Errors.textContent = 'Revisa tu correo electrónico; parece incompleto.';
+        return;
+      }
+      if (!stripe) {
+        step1Errors.textContent = 'El sistema de pago no cargó. Recarga la página e intenta de nuevo.';
         return;
       }
 
-      const matrix = PRICING_MATRIX[state.capacity];
-
-      const btnPay = document.getElementById('btn-pay-stripe');
-
-      if (!stripe || !stripeCardElement) {
-        if (cardErrors) cardErrors.textContent = 'Procesador de pago no inicializado. Por favor recarga la página.';
-        return;
-      }
-
-      btnPay.disabled = true;
-      btnPay.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Procesando pago...`;
-      if (cardErrors) cardErrors.textContent = '';
+      step1Errors.textContent = '';
+      btnContinue.disabled = true;
+      btnContinue.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Preparando tu pago...';
 
       try {
-        // El servidor calcula el precio con la tabla oficial; aquí solo se envía la configuración
-        const res = await fetch('/api/create-payment-intent', {
+        const modoPago = getPayMode();
+        const res = await fetch(API_PAGOS, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            capacity: state.capacity,
-            stoneCode: state.stoneCode,
-            baseCode: state.baseCode,
-            disenoCode: state.disenoCode,
-            name: name,
-            phone: phone,
-            email: email,
-            city: city,
-            address: address,
-            modoPago: getPayMode(),
-            prueba: IS_TEST
+            capacity: state.capacity, stoneCode: state.stoneCode, baseCode: state.baseCode, disenoCode: state.disenoCode,
+            ...cliente, modoPago, codigo: promo && modoPago === 'contado' ? promo.codigo : '', prueba: IS_TEST
           })
         });
-
-        const intentData = await res.json().catch(() => ({}));
-        if (!res.ok) {
-          throw new Error((intentData.error && intentData.error.message) || 'No se pudo iniciar el pago.');
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.client_secret) {
+          throw new Error((data.error && data.error.message) || 'No se pudo iniciar el pago.');
         }
-        const clientSecret = intentData.client_secret;
+        pagoActual = data;
+        clienteActual = cliente;
 
-        if (!clientSecret) {
-          throw new Error('No se pudo generar la sesión de pago con Stripe.');
-        }
-
-        // Confirm Card Payment with Stripe SDK
-        const result = await stripe.confirmCardPayment(clientSecret, {
-          payment_method: {
-            card: stripeCardElement,
-            billing_details: {
-              name: name,
-              phone: phone,
-              email: email,
-              address: {
-                city: city,
-                line1: address
-              }
-            }
-          }
+        paymentElements = stripe.elements({
+          clientSecret: data.client_secret,
+          locale: 'es-419',
+          appearance: {
+            theme: 'stripe',
+            variables: { colorPrimary: '#611232', colorText: '#250016', fontFamily: 'Inter, system-ui, sans-serif', borderRadius: '8px' }
+          },
+          fonts: [{ cssSrc: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap' }]
         });
+        paymentElement = paymentElements.create('payment', {
+          layout: 'tabs',
+          fields: { billingDetails: { name: 'never', email: 'never', phone: 'never' } }
+        });
+        paymentElement.mount('#stripe-payment-element');
+        paymentElement.on('change', () => { if (cardErrors) cardErrors.textContent = ''; });
 
+        const resumen = {
+          apartado: `Apartado de tu mesa: hoy pagas <b>${formatMoney(data.amount)}</b> y <b>${formatMoney(data.saldo)}</b> al recibirla.`,
+          contado: `Pago de contado: <b>${formatMoney(data.amount)}</b>${data.descuento ? ` (ya con ${data.codigo}: -${formatMoney(data.descuento)})` : ''}.`,
+          meses: `Total <b>${formatMoney(data.amount)}</b>. Escribe tu tarjeta de crédito y elige 3 o 6 meses sin intereses.`
+        }[data.modoPago];
+        document.getElementById('step2-summary').innerHTML = resumen;
+        btnPay.disabled = false;
+        btnPay.innerHTML = payButtonHTML();
+        showEl('checkout-step-1', false);
+        showEl('checkout-step-2', true);
+        gaEvent('add_payment_info', { ...gaMesa(), value: data.total, coupon: data.codigo || undefined, payment_type: data.modoPago });
+      } catch (err) {
+        step1Errors.textContent = err.message || 'No se pudo iniciar el pago.';
+      } finally {
+        btnContinue.disabled = false;
+        btnContinue.innerHTML = 'Continuar al pago <i class="fa-solid fa-arrow-right"></i>';
+      }
+    });
+  }
+
+  const mostrarExito = ({ paymentIntentId, pagadoHoy, totalFinal, saldo, modoPago, codigo, email }) => {
+    const orderId = `#ENC-${paymentIntentId.slice(-8).toUpperCase()}`;
+    // A Meta y GA se manda el valor total de la mesa (también en apartados) para optimizar por mesas vendidas
+    gaEvent('purchase', { ...gaMesa(), value: totalFinal, transaction_id: paymentIntentId, coupon: codigo || undefined, modo_pago: modoPago, pagado_hoy: pagadoHoy });
+    if (window.fbq && !IS_TEST) {
+      window.fbq('track', 'Purchase', {
+        value: totalFinal, currency: 'MXN', content_name: `Mesa ${state.capacity} Personas`, order_id: orderId, modo_pago: modoPago
+      }, { eventID: paymentIntentId });
+    }
+    setText('success-order-id', orderId);
+    setText('success-paid-amount', formatMoney(pagadoHoy));
+    showEl('success-saldo-row', saldo > 0);
+    setText('success-saldo-amount', formatMoney(saldo));
+    setText('success-title', modoPago === 'apartado' ? '¡Tu mesa está apartada!' : '¡Pago confirmado!');
+    setText('success-subtitle', `Recibimos tu pedido. ${email ? `Te enviamos el comprobante a ${email} y te` : 'Te'} contactaremos para agendar la entrega.`);
+    quoteModal.classList.remove('active');
+    if (successModal) successModal.classList.add('active');
+  };
+
+  if (btnPay) {
+    btnPay.addEventListener('click', async () => {
+      if (!stripe || !paymentElements || !pagoActual) return;
+      btnPay.disabled = true;
+      btnPay.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Procesando pago...';
+      if (cardErrors) cardErrors.textContent = '';
+      try {
+        const result = await stripe.confirmPayment({
+          elements: paymentElements,
+          confirmParams: {
+            return_url: `${window.location.origin}/mesas${IS_TEST ? '?prueba' : ''}`,
+            payment_method_data: { billing_details: { name: clienteActual.name, email: clienteActual.email, phone: clienteActual.phone } }
+          },
+          redirect: 'if_required'
+        });
         if (result.error) {
-          if (cardErrors) cardErrors.textContent = result.error.message;
+          const msg = (result.error.code === 'processing_error' || result.error.decline_code === 'transaction_not_allowed')
+            ? 'Tu banco no aceptó ese plan de meses. Intenta con otro plazo o en una sola exhibición.'
+            : result.error.message;
+          if (cardErrors) cardErrors.textContent = msg;
           btnPay.disabled = false;
           btnPay.innerHTML = payButtonHTML();
           return;
         }
-
-        if (result.paymentIntent && result.paymentIntent.status === 'succeeded') {
-          // Número de orden ligado al pago en Stripe (se puede buscar en el panel de Stripe)
-          const orderId = `#ENC-${result.paymentIntent.id.slice(-8).toUpperCase()}`;
-          const modoPago = getPayMode();
-          const pagadoHoy = calculateCharge();
-          const saldo = IS_TEST || modoPago === 'total' ? 0 : calculateRealTotal() - calculateAnticipo();
-          const totalAmount = formatMoney(pagadoHoy);
-
-          // A Meta y GA se manda el valor total de la mesa (también en apartados) para optimizar por mesas vendidas
-          gaEvent('purchase', { ...gaMesa(), transaction_id: result.paymentIntent.id, modo_pago: modoPago, pagado_hoy: pagadoHoy });
-
-          // Trigger Meta Pixel Purchase Event
-          if (window.fbq && !IS_TEST) {
-            window.fbq('track', 'Purchase', {
-              value: calculateTotal(),
-              currency: 'MXN',
-              content_name: `Mesa ${state.capacity} Personas`,
-              order_id: orderId,
-              modo_pago: modoPago
-            });
-          }
-
-          // Update Success Modal Data
-          document.getElementById('success-order-id').textContent = orderId;
-          document.getElementById('success-paid-amount').textContent = totalAmount;
-          const saldoRow = document.getElementById('success-saldo-row');
-          if (saldoRow) {
-            saldoRow.style.display = saldo > 0 ? '' : 'none';
-            document.getElementById('success-saldo-amount').textContent = formatMoney(saldo);
-          }
-
-          const successTitle = document.getElementById('success-title');
-          if (successTitle) successTitle.textContent = modoPago === 'apartado' ? '¡Tu mesa está apartada!' : '¡Pago confirmado!';
-          const successSub = document.getElementById('success-subtitle');
-          if (successSub) successSub.textContent = `Recibimos tu pedido. Te enviamos el comprobante a ${email} y te contactaremos para agendar la entrega.`;
-
-          // Hide Checkout Modal & Show Success Modal
-          quoteModal.classList.remove('active');
-          if (successModal) successModal.classList.add('active');
-
-          // Reset Form & Button
+        const pi = result.paymentIntent;
+        if (pi && (pi.status === 'succeeded' || pi.status === 'processing')) {
+          mostrarExito({
+            paymentIntentId: pi.id, pagadoHoy: pagoActual.amount, totalFinal: IS_TEST ? pagoActual.amount : pagoActual.total,
+            saldo: pagoActual.saldo, modoPago: pagoActual.modoPago, codigo: pagoActual.codigo, email: clienteActual.email
+          });
           stripeForm.reset();
-          stripeCardElement.clear();
-          btnPay.disabled = false;
-          btnPay.innerHTML = payButtonHTML();
+          promo = null;
+          promoMessage('');
+          resetCheckout();
+      if (!window.__codigosCargados) {
+        window.__codigosCargados = true;
+        cotizarEnServidor('', getPayMode()).then(d => renderCodigosDisponibles(d.codigosDisponibles)).catch(() => { window.__codigosCargados = false; });
+      }
         } else {
-          if (cardErrors) cardErrors.textContent = 'El pago requiere verificación adicional del banco.';
+          if (cardErrors) cardErrors.textContent = 'El pago requiere verificación adicional del banco. Intenta de nuevo.';
           btnPay.disabled = false;
           btnPay.innerHTML = payButtonHTML();
         }
-
       } catch (err) {
         console.error('Stripe processing error:', err);
         if (cardErrors) cardErrors.textContent = err.message || 'Ocurrió un error al procesar el pago con el banco.';
@@ -872,6 +975,21 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
+
+  // Regreso de una verificación del banco (cuando Stripe tuvo que redirigir)
+  (async () => {
+    const params = new URLSearchParams(window.location.search);
+    const secret = params.get('payment_intent_client_secret');
+    if (!secret || !stripe) return;
+    try {
+      const { paymentIntent } = await stripe.retrievePaymentIntent(secret);
+      window.history.replaceState({}, '', window.location.pathname + (IS_TEST ? '?prueba' : ''));
+      if (paymentIntent && (paymentIntent.status === 'succeeded' || paymentIntent.status === 'processing')) {
+        const monto = paymentIntent.amount / 100;
+        mostrarExito({ paymentIntentId: paymentIntent.id, pagadoHoy: monto, totalFinal: monto, saldo: 0, modoPago: 'contado', codigo: '', email: '' });
+      }
+    } catch (e) { console.warn('No se pudo verificar el pago de regreso', e); }
+  })();
 
   // Direct WhatsApp Order Form Submit Handler (Routed to 6624134300)
   if (quoteForm) {

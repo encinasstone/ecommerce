@@ -6,29 +6,35 @@
  * El navegador solo envía la configuración elegida; nunca el monto.
  */
 
-// Debe coincidir con PRICING_MATRIX de app.js (precios en MXN, sin centavos)
+// Debe coincidir con PRICING_MATRIX de app.js (precios de lista en MXN, ya incluyen la opción de meses)
 const PRICING_MATRIX = {
   4: {
-    basePrice: 15950,
+    basePrice: 16750,
     dimensions: '130 x 90 cm',
-    cubiertas: { 'MEL BLANCA': 0, 'MEL NEGRA': 0, 'DALLAS': 2850, 'DIAMOND': 3400, 'SGABRIEL': 3400, 'CTT LIGHT': 4350 },
-    bases: { 'POLAR': 0, 'ROSA': 0, 'MOCZAN': 0, 'PAROTA': 3700 },
-    diseno: { 'LISO': 0, 'LAMBRIN': 2600 }
+    cubiertas: { 'MEL BLANCA': 0, 'MEL NEGRA': 0, 'DALLAS': 3000, 'DIAMOND': 3550, 'SGABRIEL': 3550, 'CTT LIGHT': 4550 },
+    bases: { 'POLAR': 0, 'ROSA': 0, 'MOCZAN': 0, 'PAROTA': 3900 },
+    diseno: { 'LISO': 0, 'LAMBRIN': 2750 }
   },
   6: {
-    basePrice: 19800,
+    basePrice: 20800,
     dimensions: '160 x 100 cm',
-    cubiertas: { 'MEL BLANCA': 0, 'MEL NEGRA': 0, 'DALLAS': 4100, 'DIAMOND': 5000, 'SGABRIEL': 5000, 'CTT LIGHT': 6900 },
-    bases: { 'POLAR': 0, 'ROSA': 0, 'MOCZAN': 0, 'PAROTA': 3000 },
-    diseno: { 'LISO': 0, 'LAMBRIN': 3800 }
+    cubiertas: { 'MEL BLANCA': 0, 'MEL NEGRA': 0, 'DALLAS': 4300, 'DIAMOND': 5250, 'SGABRIEL': 5250, 'CTT LIGHT': 7250 },
+    bases: { 'POLAR': 0, 'ROSA': 0, 'MOCZAN': 0, 'PAROTA': 3150 },
+    diseno: { 'LISO': 0, 'LAMBRIN': 4000 }
   },
   8: {
-    basePrice: 24100,
+    basePrice: 25300,
     dimensions: '230 x 125 cm',
-    cubiertas: { 'MEL BLANCA': 0, 'MEL NEGRA': 0, 'DALLAS': 8800, 'DIAMOND': 10600, 'SGABRIEL': 10600, 'CTT LIGHT': 14400 },
-    bases: { 'POLAR': 0, 'ROSA': 0, 'MOCZAN': 0, 'PAROTA': 4600 },
-    diseno: { 'LISO': 0, 'LAMBRIN': 4600 }
+    cubiertas: { 'MEL BLANCA': 0, 'MEL NEGRA': 0, 'DALLAS': 9250, 'DIAMOND': 11150, 'SGABRIEL': 11150, 'CTT LIGHT': 15100 },
+    bases: { 'POLAR': 0, 'ROSA': 0, 'MOCZAN': 0, 'PAROTA': 4850 },
+    diseno: { 'LISO': 0, 'LAMBRIN': 4850 }
   }
+};
+
+// Códigos promocionales. publico: se muestra en "Tus códigos disponibles".
+// soloContado: solo aplica al pago total de contado (no al apartado ni a meses; el pago de contado se crea con meses bloqueados).
+const PROMO_CODES = {
+  CONTADO5: { pct: 5, soloContado: true, publico: true, label: '5% de descuento pagando el total de contado' }
 };
 
 const NOMBRES = {
@@ -39,6 +45,30 @@ const NOMBRES = {
 
 // Apartado: porcentaje del total que se cobra hoy; el resto se liquida al entregar
 const PORCENTAJE_APARTADO = 0.25;
+const MODOS = ['apartado', 'contado', 'meses'];
+
+const codigosPublicos = () => Object.keys(PROMO_CODES)
+  .filter(c => PROMO_CODES[c].publico)
+  .map(c => ({ codigo: c, pct: PROMO_CODES[c].pct, soloContado: PROMO_CODES[c].soloContado, label: PROMO_CODES[c].label }));
+
+// Calcula precio de lista, descuento, cobro de hoy y saldo. Es la única fuente de verdad del precio.
+const cotizar = (matrix, stoneCode, baseCode, disenoCode, modoPago, codigoRaw) => {
+  const precioLista = matrix.basePrice + matrix.cubiertas[stoneCode] + matrix.bases[baseCode] + matrix.diseno[disenoCode];
+  const codigo = clean(codigoRaw, 30).toUpperCase().replace(/\s+/g, '');
+  let promo = null;
+  let avisoCodigo = '';
+  let requiereContado = false;
+  if (codigo) {
+    const p = PROMO_CODES[codigo];
+    if (!p) avisoCodigo = 'Ese código no existe o ya no está vigente.';
+    else if (p.soloContado && modoPago !== 'contado') { avisoCodigo = 'Este código aplica solo pagando el total de contado.'; requiereContado = true; }
+    else promo = { codigo, pct: p.pct, label: p.label };
+  }
+  const descuento = promo ? Math.round(precioLista * promo.pct / 100) : 0;
+  const total = precioLista - descuento;
+  const cobroHoy = modoPago === 'apartado' ? Math.round(total * PORCENTAJE_APARTADO) : total;
+  return { precioLista, codigo: promo ? promo.codigo : '', pct: promo ? promo.pct : 0, descuento, total, cobroHoy, saldo: total - cobroHoy, avisoCodigo, requiereContado };
+};
 
 const ALLOWED_ORIGINS = [
   'https://encinasstone.com',
@@ -97,6 +127,17 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: { message: 'Configuración de mesa no válida.' } });
     }
 
+    const modoPago = MODOS.includes(body.modoPago) ? body.modoPago : 'apartado';
+    const cot = cotizar(matrix, stoneCode, baseCode, disenoCode, modoPago, body.codigo);
+
+    // Solo cotizar (para mostrar descuentos en el checkout); no crea ningún cobro
+    if (body.action === 'cotizar') {
+      return res.status(200).json({ ...cot, modoPago, codigosDisponibles: codigosPublicos() });
+    }
+    if (cot.avisoCodigo) {
+      return res.status(400).json({ error: { message: cot.avisoCodigo } });
+    }
+
     const name = clean(body.name, 100);
     const phone = clean(body.phone, 30);
     const city = clean(body.city, 60);
@@ -109,10 +150,7 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: { message: 'El correo electrónico no es válido.' } });
     }
 
-    const totalMXN = matrix.basePrice + matrix.cubiertas[stoneCode] + matrix.bases[baseCode] + matrix.diseno[disenoCode];
-    const modoPago = body.modoPago === 'total' ? 'total' : 'apartado';
-    let cobroMXN = modoPago === 'apartado' ? Math.round(totalMXN * PORCENTAJE_APARTADO) : totalMXN;
-    const saldoMXN = totalMXN - cobroMXN;
+    let cobroMXN = cot.cobroHoy;
     const esPrueba = body.prueba === true;
     if (esPrueba) {
       // Solo en versiones de prueba de Vercel; en producción se rechaza
@@ -122,14 +160,17 @@ export default async function handler(req, res) {
       cobroMXN = 50;
     }
     const amount = cobroMXN * 100; // Stripe usa centavos
+    const conMeses = modoPago === 'meses' && !esPrueba;
 
     const modelo = `Mesa ${capacity} Personas (${matrix.dimensions})`;
     const params = new URLSearchParams();
     params.append('amount', String(amount));
     params.append('currency', 'mxn');
-    params.append('payment_method_types[]', 'card');
+    params.append('payment_method_types[]', 'card'); // incluye Apple Pay y Google Pay
+    // Meses sin intereses solo en la opción "a meses"; en contado y apartado quedan bloqueados
+    params.append('payment_method_options[card][installments][enabled]', conMeses ? 'true' : 'false');
     params.append('receipt_email', email); // Stripe le manda su comprobante al cliente
-    params.append('description', `${esPrueba ? '[PRUEBA] ' : ''}${modoPago === 'apartado' ? 'Apartado 25%' : 'Pago total'} Encinas Stone: ${modelo} (${name})`);
+    params.append('description', `${esPrueba ? '[PRUEBA] ' : ''}${{ apartado: 'Apartado 25%', contado: 'Pago de contado', meses: 'Pago a meses' }[modoPago]}${cot.codigo ? ' ' + cot.codigo : ''} Encinas Stone: ${modelo} (${name})`);
     const metadata = {
       cliente: name,
       telefono: phone,
@@ -141,9 +182,12 @@ export default async function handler(req, res) {
       diseno_base: NOMBRES.diseno[disenoCode],
       cubierta: `${NOMBRES.cubiertas[stoneCode]} (20 mm / 40 mm vista)`,
       modo_pago: modoPago,
-      total_mxn: String(totalMXN),
+      precio_lista_mxn: String(cot.precioLista),
+      codigo_promo: cot.codigo || 'ninguno',
+      descuento_mxn: String(cot.descuento),
+      total_mxn: String(cot.total),
       pagado_mxn: String(cobroMXN),
-      saldo_pendiente_mxn: String(esPrueba ? 0 : saldoMXN),
+      saldo_pendiente_mxn: String(esPrueba ? 0 : cot.saldo),
       prueba: esPrueba ? 'si' : 'no'
     };
     Object.keys(metadata).forEach(k => params.append(`metadata[${k}]`, metadata[k]));
@@ -164,7 +208,7 @@ export default async function handler(req, res) {
     }
 
     // Solo se regresa lo que el navegador necesita
-    return res.status(200).json({ client_secret: data.client_secret, amount: cobroMXN, total: totalMXN, saldo: saldoMXN, modoPago });
+    return res.status(200).json({ client_secret: data.client_secret, amount: cobroMXN, total: cot.total, precioLista: cot.precioLista, descuento: cot.descuento, codigo: cot.codigo, saldo: esPrueba ? 0 : cot.saldo, modoPago });
   } catch (err) {
     console.error('Vercel Stripe function error:', err);
     return res.status(500).json({ error: { message: 'Error al procesar la solicitud de pago.' } });

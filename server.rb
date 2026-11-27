@@ -10,19 +10,22 @@ STRIPE_SECRET_KEY = ENV['STRIPE_SECRET_KEY']
 
 # Debe coincidir con PRICING_MATRIX de app.js y de api/create-payment-intent.js
 PRICING_MATRIX = {
-  4 => { base: 15950, dim: '130 x 90 cm',
-         cubiertas: { 'MEL BLANCA' => 0, 'MEL NEGRA' => 0, 'DALLAS' => 2850, 'DIAMOND' => 3400, 'SGABRIEL' => 3400, 'CTT LIGHT' => 4350 },
-         bases: { 'POLAR' => 0, 'ROSA' => 0, 'MOCZAN' => 0, 'PAROTA' => 3700 },
-         diseno: { 'LISO' => 0, 'LAMBRIN' => 2600 } },
-  6 => { base: 19800, dim: '160 x 100 cm',
-         cubiertas: { 'MEL BLANCA' => 0, 'MEL NEGRA' => 0, 'DALLAS' => 4100, 'DIAMOND' => 5000, 'SGABRIEL' => 5000, 'CTT LIGHT' => 6900 },
-         bases: { 'POLAR' => 0, 'ROSA' => 0, 'MOCZAN' => 0, 'PAROTA' => 3000 },
-         diseno: { 'LISO' => 0, 'LAMBRIN' => 3800 } },
-  8 => { base: 24100, dim: '230 x 125 cm',
-         cubiertas: { 'MEL BLANCA' => 0, 'MEL NEGRA' => 0, 'DALLAS' => 8800, 'DIAMOND' => 10600, 'SGABRIEL' => 10600, 'CTT LIGHT' => 14400 },
-         bases: { 'POLAR' => 0, 'ROSA' => 0, 'MOCZAN' => 0, 'PAROTA' => 4600 },
-         diseno: { 'LISO' => 0, 'LAMBRIN' => 4600 } }
+  4 => { base: 16750, dim: '130 x 90 cm',
+         cubiertas: { 'MEL BLANCA' => 0, 'MEL NEGRA' => 0, 'DALLAS' => 3000, 'DIAMOND' => 3550, 'SGABRIEL' => 3550, 'CTT LIGHT' => 4550 },
+         bases: { 'POLAR' => 0, 'ROSA' => 0, 'MOCZAN' => 0, 'PAROTA' => 3900 },
+         diseno: { 'LISO' => 0, 'LAMBRIN' => 2750 } },
+  6 => { base: 20800, dim: '160 x 100 cm',
+         cubiertas: { 'MEL BLANCA' => 0, 'MEL NEGRA' => 0, 'DALLAS' => 4300, 'DIAMOND' => 5250, 'SGABRIEL' => 5250, 'CTT LIGHT' => 7250 },
+         bases: { 'POLAR' => 0, 'ROSA' => 0, 'MOCZAN' => 0, 'PAROTA' => 3150 },
+         diseno: { 'LISO' => 0, 'LAMBRIN' => 4000 } },
+  8 => { base: 25300, dim: '230 x 125 cm',
+         cubiertas: { 'MEL BLANCA' => 0, 'MEL NEGRA' => 0, 'DALLAS' => 9250, 'DIAMOND' => 11150, 'SGABRIEL' => 11150, 'CTT LIGHT' => 15100 },
+         bases: { 'POLAR' => 0, 'ROSA' => 0, 'MOCZAN' => 0, 'PAROTA' => 4850 },
+         diseno: { 'LISO' => 0, 'LAMBRIN' => 4850 } }
 }.freeze
+
+# Mismos códigos que api/create-payment-intent.js (solo aplican pagando el total de contado)
+PROMO_CODES = { 'CONTADO5' => 5 }.freeze
 
 class PaymentIntentServlet < WEBrick::HTTPServlet::AbstractServlet
   def json(response, status, obj)
@@ -43,13 +46,23 @@ class PaymentIntentServlet < WEBrick::HTTPServlet::AbstractServlet
 
     name, phone, city, address = s.('name', 100), s.('phone', 30), s.('city', 60), s.('address')
     email = s.('email', 120).downcase
-    if [name, phone, city, address, email].any?(&:empty?) || email !~ /\A[^\s@]+@[^\s@]+\.[^\s@]+\z/
+    if data['action'] != 'cotizar' && [name, phone, city, address, email].any?(&:empty?) || data['action'] != 'cotizar' && email !~ /\A[^\s@]+@[^\s@]+\.[^\s@]+\z/
       return json(response, 400, error: { message: 'Faltan datos de contacto o de entrega.' })
     end
 
-    total = m[:base] + m[:cubiertas][stone] + m[:bases][base] + m[:diseno][diseno]
-    modo = data['modoPago'] == 'total' ? 'total' : 'apartado'
+    lista = m[:base] + m[:cubiertas][stone] + m[:bases][base] + m[:diseno][diseno]
+    modo = %w[apartado contado meses].include?(data['modoPago']) ? data['modoPago'] : 'apartado'
+    codigo = s.('codigo', 30).upcase
+    pct = modo == 'contado' ? PROMO_CODES.fetch(codigo, 0) : 0
+    total = lista - (lista * pct / 100.0).round
     cobro = modo == 'apartado' ? (total * 0.25).round : total
+    if data['action'] == 'cotizar'
+      return json(response, 200, precioLista: lista, codigo: pct.positive? ? codigo : '', pct: pct, descuento: lista - total,
+                  total: total, cobroHoy: cobro, saldo: total - cobro, modoPago: modo,
+                  requiereContado: modo != 'contado' && PROMO_CODES.key?(codigo),
+                  avisoCodigo: (!codigo.empty? && pct.zero?) ? 'Este código aplica solo pagando el total de contado.' : '',
+                  codigosDisponibles: [{ codigo: 'CONTADO5', pct: 5, soloContado: true, label: '5% de descuento pagando el total de contado' }])
+    end
     modelo = "Mesa #{data['capacity'].to_i} Personas (#{m[:dim]})"
 
     uri = URI.parse('https://api.stripe.com/v1/payment_intents')
@@ -60,6 +73,7 @@ class PaymentIntentServlet < WEBrick::HTTPServlet::AbstractServlet
     req.set_form_data(
       'amount' => (cobro * 100).to_s,
       'currency' => 'mxn',
+      'payment_method_options[card][installments][enabled]' => (modo == 'meses').to_s,
       'receipt_email' => email,
       'payment_method_types[]' => 'card',
       'description' => "Orden Encinas Stone: #{modelo} (#{name})",

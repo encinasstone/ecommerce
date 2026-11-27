@@ -22,7 +22,7 @@
   <meta name="description" content="Personaliza tu mesa de comedor ideal en Encinas Stone. Previsualización multicapa en tiempo real en piedra natural y carpintería fina.">
   
   <!-- Cache-Busting Version Query Parameter for CSS -->
-  <link rel="stylesheet" href="styles.css?v=32.0">
+  <link rel="stylesheet" href="styles.css?v=33.0">
   
   <!-- Google Fonts: Playfair Display + Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -192,21 +192,21 @@
             <div class="capacity-num">4</div>
             <div class="capacity-label">Personas</div>
             <div class="capacity-dim">130 x 90 cm</div>
-            <div class="capacity-price-tag">$15,950 MXN</div>
+            <div class="capacity-price-tag">$16,750 MXN</div>
           </div>
 
           <div class="capacity-card" data-capacity="6" data-size-name="Mediana">
             <div class="capacity-num">6</div>
             <div class="capacity-label">Personas</div>
             <div class="capacity-dim">160 x 100 cm</div>
-            <div class="capacity-price-tag">$19,800 MXN</div>
+            <div class="capacity-price-tag">$20,800 MXN</div>
           </div>
 
           <div class="capacity-card" data-capacity="8" data-size-name="Grande">
             <div class="capacity-num">8</div>
             <div class="capacity-label">Personas</div>
             <div class="capacity-dim">230 x 125 cm</div>
-            <div class="capacity-price-tag">$24,100 MXN</div>
+            <div class="capacity-price-tag">$25,300 MXN</div>
           </div>
         </div>
       </div>
@@ -264,7 +264,7 @@
               <div class="design-name">Con Lambrín</div>
               <div class="design-desc">Detalle acanalado arquitectónico de alta gama.</div>
             </div>
-            <span class="price-delta-badge material-price-delta">+ $2,600 MXN</span>
+            <span class="price-delta-badge material-price-delta">+ $2,750 MXN</span>
           </div>
         </div>
       </div>
@@ -590,7 +590,7 @@
     <div class="order-actions">
       <div class="price-container">
         <div class="price-label">Precio de Compra</div>
-        <div class="total-price" id="bar-total-price">$15,950 MXN</div>
+        <div class="total-price" id="bar-total-price">$16,750 MXN</div>
       </div>
 
       <button class="btn-order-primary" id="btn-open-quote">
@@ -613,7 +613,7 @@
       <!-- Live Order Brief Box inside Modal -->
       <div class="modal-order-summary-box">
         <div class="summary-item-title" id="modal-summary-title">Mesa 4 Personas (130 x 90 cm)</div>
-        <div class="summary-item-price" id="modal-summary-price">$15,950 MXN</div>
+        <div class="summary-item-price" id="modal-summary-price">$16,750 MXN</div>
         <div class="summary-item-sub" id="modal-summary-details">Base: Melamina Rosa Morada (Liso) • Cubierta: Melamina Blanca</div>
         <div class="summary-delivery-row">
           <i class="fa-solid fa-truck"></i> <span>Entrega e instalación incluidas · <b id="modal-delivery-date">llega en aprox. 15 días hábiles</b></span>
@@ -622,85 +622,129 @@
 
       <!-- TAB 1: Stripe Payment Form (Custom Payment Flow / Stripe Elements) -->
       <div class="tab-content active" id="stripe-tab">
-        <form id="stripe-payment-form">
-          <div class="form-row-2col">
+        <!-- PASO 1: datos, forma de pago y código -->
+        <form id="stripe-payment-form" novalidate>
+          <div id="checkout-step-1">
+            <div class="form-row-2col">
+              <div class="form-group">
+                <label for="stripe-client-name">Nombre Completo</label>
+                <input type="text" id="stripe-client-name" class="form-input" placeholder="Ej. Ana Encinas" autocomplete="name" required>
+              </div>
+              <div class="form-group">
+                <label for="stripe-client-phone">Teléfono / WhatsApp</label>
+                <input type="tel" id="stripe-client-phone" class="form-input" placeholder="Ej. 662 123 4567" autocomplete="tel" required>
+              </div>
+            </div>
+
             <div class="form-group">
-              <label for="stripe-client-name">Nombre Completo</label>
-              <input type="text" id="stripe-client-name" class="form-input" placeholder="Ej. Ana Encinas" required>
+              <label for="stripe-client-email">Correo electrónico <small class="label-hint">· aquí te llega tu comprobante</small></label>
+              <input type="email" id="stripe-client-email" class="form-input" placeholder="Ej. ana@gmail.com" autocomplete="email" required>
             </div>
+
             <div class="form-group">
-              <label for="stripe-client-phone">Teléfono / WhatsApp</label>
-              <input type="tel" id="stripe-client-phone" class="form-input" placeholder="Ej. 662 123 4567" required>
+              <label for="stripe-client-city">Ciudad de Entrega</label>
+              <select id="stripe-client-city" class="form-input" required>
+                <option value="Hermosillo">Hermosillo, Sonora</option>
+                <option value="Guaymas">Guaymas, Sonora</option>
+                <option value="San Carlos">San Carlos, Sonora</option>
+                <option value="Bahía de Kino">Bahía de Kino, Sonora</option>
+              </select>
             </div>
-          </div>
 
-          <div class="form-group">
-            <label for="stripe-client-email">Correo electrónico <small class="label-hint">· aquí te llega tu comprobante</small></label>
-            <input type="email" id="stripe-client-email" class="form-input" placeholder="Ej. ana@gmail.com" autocomplete="email" required>
-          </div>
-
-          <div class="form-group">
-            <label for="stripe-client-city">Ciudad de Entrega</label>
-            <select id="stripe-client-city" class="form-input" required>
-              <option value="Hermosillo">Hermosillo, Sonora</option>
-              <option value="Guaymas">Guaymas, Sonora</option>
-              <option value="San Carlos">San Carlos, Sonora</option>
-              <option value="Bahía de Kino">Bahía de Kino, Sonora</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label for="stripe-client-address">Dirección de Entrega</label>
-            <input type="text" id="stripe-client-address" class="form-input" placeholder="Calle, Número, Colonia y Código Postal" required>
-          </div>
-
-          <!-- Forma de pago: apartado 25% o pago total -->
-          <div class="form-group">
-            <label>¿Cómo quieres pagar?</label>
-            <div class="pay-mode-options" role="radiogroup">
-              <label class="pay-mode-option active">
-                <input type="radio" name="pay-mode" value="apartado" checked>
-                <span class="pay-mode-text">
-                  <strong>Apartar con 25%</strong>
-                  <small>Hoy pagas <b id="pay-mode-apartado-amount">$3,988 MXN</b> · resto al entregar</small>
-                </span>
-              </label>
-              <label class="pay-mode-option">
-                <input type="radio" name="pay-mode" value="total">
-                <span class="pay-mode-text">
-                  <strong>Pagar el total</strong>
-                  <small>Hoy pagas <b id="pay-mode-total-amount">$15,950 MXN</b></small>
-                </span>
-              </label>
+            <div class="form-group">
+              <label for="stripe-client-address">Dirección de Entrega</label>
+              <input type="text" id="stripe-client-address" class="form-input" placeholder="Calle, Número, Colonia y Código Postal" autocomplete="street-address" required>
             </div>
-            <p class="pay-mode-note" id="pay-mode-note">Saldo de <b id="pay-mode-saldo">$11,962 MXN</b> al recibir tu mesa. Tu apartado es reembolsable durante las primeras 48 horas; después de iniciar la fabricación ya no es reembolsable.</p>
-          </div>
 
-          <!-- Stripe Credit/Debit Card Encrypted iFrame Container -->
-          <div class="form-group">
-            <label>Tarjeta de crédito o débito</label>
-            <div class="secure-card-box">
-              <div class="secure-card-head"><i class="fa-solid fa-lock"></i> Pago seguro procesado por <strong>Stripe</strong></div>
-              <div id="stripe-card-element" class="stripe-element-container"></div>
+            <!-- Forma de pago -->
+            <div class="form-group">
+              <label>¿Cómo quieres pagar?</label>
+              <div class="pay-mode-options" role="radiogroup">
+                <label class="pay-mode-option active">
+                  <input type="radio" name="pay-mode" value="apartado" checked>
+                  <span class="pay-mode-text">
+                    <strong>Apartar con 25%</strong>
+                    <small>Hoy pagas <b id="pay-mode-apartado-amount">$4,188 MXN</b> · resto al entregar</small>
+                  </span>
+                </label>
+                <label class="pay-mode-option">
+                  <input type="radio" name="pay-mode" value="contado">
+                  <span class="pay-mode-text">
+                    <strong>Pagar el total de contado</strong>
+                    <small>Hoy pagas <b id="pay-mode-contado-amount">$16,750 MXN</b> <span class="pay-mode-tag" id="pay-mode-contado-tag">5% menos con CONTADO5</span></small>
+                  </span>
+                </label>
+                <label class="pay-mode-option">
+                  <input type="radio" name="pay-mode" value="meses">
+                  <span class="pay-mode-text">
+                    <strong>3 o 6 meses sin intereses</strong>
+                    <small>Desde <b id="pay-mode-meses-amount">$2,792 MXN</b> al mes · con tarjeta de crédito</small>
+                  </span>
+                </label>
+              </div>
+              <p class="pay-mode-note" id="pay-mode-note">Saldo de <b id="pay-mode-saldo">$12,562 MXN</b> al recibir tu mesa. Tu apartado es reembolsable durante las primeras 48 horas; después de iniciar la fabricación ya no es reembolsable.</p>
+              <p class="pay-mode-note" id="pay-mode-note-meses" style="display:none">Al escribir tu tarjeta de crédito eliges 3 o 6 meses. Disponible con tarjetas de crédito de bancos participantes.</p>
             </div>
-            <div id="card-errors" class="stripe-error-message" role="alert"></div>
+
+            <!-- Código promocional -->
+            <div class="form-group promo-box" id="promo-box">
+              <label for="promo-input">Código promocional</label>
+              <div class="promo-input-row">
+                <input type="text" id="promo-input" class="form-input" placeholder="Escribe tu código" autocomplete="off" autocapitalize="characters">
+                <button type="button" class="promo-apply-btn" id="promo-apply-btn">Aplicar</button>
+              </div>
+              <div class="promo-applied" id="promo-applied" style="display:none">
+                <i class="fa-solid fa-circle-check"></i> <span id="promo-applied-text"></span>
+                <button type="button" class="promo-remove-btn" id="promo-remove-btn">Quitar</button>
+              </div>
+              <p class="promo-message" id="promo-message" role="status"></p>
+              <div class="promo-available">
+                <div class="promo-available-title">Tus códigos disponibles</div>
+                <div id="promo-available-list">
+                  <div class="promo-chip">
+                    <div class="promo-chip-text"><strong>CONTADO5</strong><small>5% de descuento pagando el total de contado</small></div>
+                    <button type="button" class="promo-chip-btn" data-promo="CONTADO5">Aplicar</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Resumen -->
+            <div class="checkout-totals" id="checkout-totals">
+              <div class="totals-row"><span>Precio de la mesa</span><span id="tot-lista">$16,750 MXN</span></div>
+              <div class="totals-row totals-discount" id="tot-descuento-row" style="display:none"><span id="tot-descuento-label">Descuento</span><span id="tot-descuento">-$0 MXN</span></div>
+              <div class="totals-row totals-strong"><span id="tot-hoy-label">Pagas hoy</span><span id="tot-hoy">$4,188 MXN</span></div>
+              <div class="totals-row" id="tot-saldo-row"><span>Al recibir tu mesa</span><span id="tot-saldo">$12,562 MXN</span></div>
+            </div>
+
+            <div id="step1-errors" class="stripe-error-message" role="alert"></div>
+
+            <button type="submit" class="form-submit-btn btn-pay-stripe" id="btn-continue-pay">
+              Continuar al pago <i class="fa-solid fa-arrow-right"></i>
+            </button>
+            <p class="alt-order-link">¿Prefieres que te contactemos antes de pagar? <a href="#" data-switch-tab="whatsapp-tab">Enviar pedido por WhatsApp</a></p>
           </div>
 
-          <div class="accepted-cards-row">
-            <span>Aceptamos:</span>
-            <i class="fa-brands fa-cc-visa"></i>
-            <i class="fa-brands fa-cc-mastercard"></i>
-            <i class="fa-brands fa-cc-amex"></i>
+          <!-- PASO 2: tarjeta, Apple Pay o Google Pay -->
+          <div id="checkout-step-2" style="display:none">
+            <p class="alt-order-link alt-order-back"><a href="#" id="btn-back-step1">&larr; Editar mis datos o forma de pago</a></p>
+            <div class="step2-summary" id="step2-summary"></div>
+            <div class="form-group">
+              <div class="secure-card-box">
+                <div class="secure-card-head"><i class="fa-solid fa-lock"></i> Pago seguro procesado por <strong>Stripe</strong></div>
+                <div id="stripe-payment-element"></div>
+              </div>
+              <div id="card-errors" class="stripe-error-message" role="alert"></div>
+            </div>
+
+            <button type="button" class="form-submit-btn btn-pay-stripe" id="btn-pay-stripe">
+              <i class="fa-solid fa-lock"></i> <span id="stripe-btn-label">Pagar</span> <span id="stripe-btn-amount"></span>
+            </button>
+
+            <p class="stripe-legal-text">
+              Encinas Stone no ve ni guarda los datos de tu tarjeta. Al pagar aceptas los <a href="/terminos" target="_blank">Términos de compra</a> y el <a href="/aviso-de-privacidad" target="_blank">Aviso de privacidad</a>.
+            </p>
           </div>
-
-          <button type="submit" class="form-submit-btn btn-pay-stripe" id="btn-pay-stripe">
-            <i class="fa-solid fa-lock"></i> <span id="stripe-btn-label">Apartar con</span> <span id="stripe-btn-amount">$3,988 MXN</span>
-          </button>
-
-          <p class="stripe-legal-text">
-            Encinas Stone no ve ni guarda los datos de tu tarjeta. Al pagar aceptas los <a href="/terminos" target="_blank">Términos de compra</a> y el <a href="/aviso-de-privacidad" target="_blank">Aviso de privacidad</a>.
-          </p>
-          <p class="alt-order-link">¿Prefieres que te contactemos antes de pagar? <a href="#" data-switch-tab="whatsapp-tab">Enviar pedido por WhatsApp</a></p>
         </form>
       </div>
 
@@ -758,7 +802,7 @@
         </div>
         <div class="success-row">
           <span>Monto Pagado:</span>
-          <strong id="success-paid-amount">$15,950 MXN</strong>
+          <strong id="success-paid-amount">$16,750 MXN</strong>
         </div>
         <div class="success-row" id="success-saldo-row" style="display:none">
           <span>Saldo al entregar:</span>
@@ -800,6 +844,6 @@
     });
   </script>
   <!-- Cache-Busting Version Query Parameter for JS -->
-  <script src="app.js?v=33.0"></script>
+  <script src="app.js?v=34.0"></script>
 </body>
 </html>
